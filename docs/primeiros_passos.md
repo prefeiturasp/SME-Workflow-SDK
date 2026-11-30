@@ -118,25 +118,27 @@ from sme_workflow_sdk.integracao import workflow
 
 class SolicitacaoService:
     @workflow(estado="aguardando_analise", acao="aprovar")
-    def aprovar(self, *, solicitacao, usuario):
+    def aprovar(self, *, acao: str, solicitacao, usuario):
         # Executar as regras de negócio da aplicação.
         # ...
 
         return processar_transicao(
             estado=solicitacao.status,
-            acao="aprovar",
+            acao=acao,
             autor=str(usuario.id),
         )
 ```
 
 O decorator registra a associação quando o módulo é importado. Na chamada do método, o argumento nomeado `estado` é obrigatório e deve corresponder ao estado declarado. Esse argumento é consumido pelo decorator e não é repassado ao método original.
 
+A ação declarada em `@workflow` é injetada automaticamente no método original pelo argumento nomeado `acao`. Por isso, o método deve declarar `acao` em sua assinatura, mas a aplicação não deve informar esse argumento na chamada. Se `acao` for informado manualmente, o wrapper lança `TypeError`.
+
 O decorator não executa automaticamente a transição. A aplicação chama `processar_transicao()` explicitamente dentro do método, no momento adequado às suas regras de negócio.
 
 
 ## Inicializar o SDK
 
-A aplicação consumidora precisa apenas informar o caminho do arquivo YAML:
+A aplicação consumidora precisa informar o caminho do arquivo YAML:
 
 ```python
 from sme_workflow_sdk import configure
@@ -144,7 +146,7 @@ from sme_workflow_sdk import configure
 configure("workflow.yaml")
 ```
 
-Durante a inicialização, o SDK carrega e valida a configuração YAML e disponibiliza o motor. Não verifica nesse momento se os estados e as ações declarados nos decorators estão presentes no YAML. Também não exige importações manuais dos serviços que utilizam `@workflow`.
+Durante a inicialização, o SDK carrega e valida a configuração YAML e disponibiliza o motor. Não verifica nesse momento se os estados e as ações declarados nos decorators estão presentes no YAML. A chamada de `configure()` não depende da importação prévia dos serviços. Entretanto, os módulos que contêm métodos decorados precisam ser importados pelo fluxo normal da aplicação para que os decorators sejam executados e registrem as declarações. O SDK não realiza descoberta ou importação automática desses módulos.
 
 ## Executar uma ação
 

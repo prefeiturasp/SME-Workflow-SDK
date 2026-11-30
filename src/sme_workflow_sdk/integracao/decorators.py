@@ -53,7 +53,7 @@ def workflow[Retorno](
 
             class SolicitacaoService:
                 @workflow(estado="pendente", acao="aprovar")
-                def aprovar(self, solicitacao, usuario):
+                def aprovar(self, * , acao, solicitacao, usuario):
                     # Regras de negócio da aplicação consumidora.
                     return solicitacao
 
@@ -79,6 +79,7 @@ def workflow[Retorno](
         )
 
     estado_declarado = estado
+    acao_declarada = acao
 
     def decorator(metodo: Callable[..., Retorno]) -> Callable[..., Retorno]:
         """Registra o método e cria o wrapper de validação.
@@ -110,8 +111,8 @@ def workflow[Retorno](
             )
 
         registro_acoes.registrar(
-            estado=estado,
-            acao=acao,
+            estado=estado_declarado,
+            acao=acao_declarada,
             metodo=cast(Callable[..., Any], metodo),
         )
 
@@ -140,6 +141,7 @@ def workflow[Retorno](
             Raises:
                 EstadoWorkflowIncompativelError: Se o estado recebido
                     for diferente do estado declarado no decorator.
+                TypeError: Se a ação for passada como parâmetro.
 
             Returns:
                 Retorno: O resultado produzido pela execução do método
@@ -147,11 +149,17 @@ def workflow[Retorno](
             """
             if estado != estado_declarado:
                 raise EstadoWorkflowIncompativelError(
-                    f"A ação '{acao}' foi declarada para o estado "
-                    f"'{estado_declarado}', mas recebeu o estado "
-                    f"'{estado}'."
+                    f"A ação '{acao_declarada}' foi declarada para o estado "
+                    f"'{estado_declarado}', mas recebeu o estado '{estado}'."
                 )
-            return metodo(*args, **kwargs)
+
+            if "acao" in kwargs:
+                raise TypeError(
+                    "O parâmetro 'acao' é definido pelo decorator @workflow "
+                    "e não deve ser informado na chamada do método."
+                )
+
+            return metodo(*args, acao=acao_declarada, **kwargs)
 
         return wrapper
 
