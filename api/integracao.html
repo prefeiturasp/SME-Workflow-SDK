@@ -116,15 +116,22 @@ que também é responsável por importar os módulos que contêm essas declaraç
 <p>O decorator associa um método a uma combinação de estado e ação. Ele recebe os
 parâmetros nomeados <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">acao</span></code>.</p>
 <p>Na chamada do método, a aplicação deve informar o estado por argumento
-nomeado.</p>
-<p>O decorator consome o argumento <code class="docutils literal notranslate"><span class="pre">estado</span></code> para compará-lo com o estado
-declarado. Esse argumento não é repassado ao método original e, portanto, não
-deve fazer parte da assinatura do método decorado.</p>
+nomeado. O decorator consome o argumento <code class="docutils literal notranslate"><span class="pre">estado</span></code> para compará-lo com o
+estado declarado. Esse argumento não é repassado ao método original e,
+portanto, não deve fazer parte da assinatura do método decorado.</p>
 <p>Se o estado recebido for diferente do estado declarado, o decorator lança
-<code class="docutils literal notranslate"><span class="pre">EstadoWorkflowIncompativelError</span></code>. Se for compatível, a chamada é encaminhada
-ao método original. A validação realizada pelo decorator não verifica se a
-ação está configurada no YAML nem resolve a transição; essa validação é feita
-pelo motor quando a aplicação solicita o processamento da transição.</p>
+<code class="docutils literal notranslate"><span class="pre">EstadoWorkflowIncompativelError</span></code>. Se for compatível, o decorator injeta a
+ação declarada no método original por meio do argumento nomeado <code class="docutils literal notranslate"><span class="pre">acao</span></code>.
+Por isso, o método decorado deve declarar o parâmetro <code class="docutils literal notranslate"><span class="pre">acao</span></code> em sua
+assinatura. A aplicação não deve informar <code class="docutils literal notranslate"><span class="pre">acao</span></code> na chamada do método; se
+essa chave for informada manualmente, o wrapper lança <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
+<p>A chamada do decorator não executa as regras de negócio nem solicita
+automaticamente a transição. O método original permanece responsável por
+executar as regras da aplicação e chamar <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> quando
+apropriado. A validação realizada pelo decorator verifica apenas a
+compatibilidade do estado; não verifica se a ação está configurada no YAML
+nem resolve a transição. Essa validação é feita pelo motor quando a aplicação
+solicita o processamento da transição.</p>
 <p id="module-sme_workflow_sdk.integracao.decorators">Decorators para declarar ações associadas aos estados do workflow.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="sme_workflow_sdk.integracao.decorators.workflow">
@@ -169,7 +176,7 @@ uma função que valida a transição antes de executar o método original.</p>
 <p class="rubric">Exemplo</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
     <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"pendente"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span> <span class="p">,</span> <span class="n">acao</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
         <span class="c1"># Regras de negócio da aplicação consumidora.</span>
         <span class="k">return</span> <span class="n">solicitacao</span>
 </pre></div>

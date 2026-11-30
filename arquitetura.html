@@ -379,16 +379,17 @@
 <h3>4.5 Integração: decorator e registro de ações<a class="headerlink" href="#integracao-decorator-e-registro-de-acoes" title="Link para este cabeçalho"></a></h3>
 <p>O pacote <code class="docutils literal notranslate"><span class="pre">integracao</span></code> disponibiliza o decorator <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code> e o registro centralizado utilizado para associar métodos a estados e ações.</p>
 <p>O decorator é declarado com os parâmetros <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">acao</span></code>:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">processar_transicao</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
+
 
 <span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
-
     <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"pendente"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
-        <span class="c1"># Regras de negócio da aplicação</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
+        <span class="c1"># Regras de negócio da aplicação.</span>
         <span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
             <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-            <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+            <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="p">,</span>
             <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
         <span class="p">)</span>
 
@@ -401,12 +402,13 @@
 </div>
 <p>O decorator possui as seguintes responsabilidades:</p>
 <ul class="simple">
-<li><p>Declarar o estado e a ação associados ao método.</p></li>
-<li><p>Registrar a associação no registro centralizado do SDK.</p></li>
-<li><p>Verificar, no momento da chamada do método, se o estado recebido corresponde ao estado declarado.</p></li>
+<li><p>Validar se <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">acao</span></code> foram declarados como strings não vazias.</p></li>
+<li><p>Registrar a associação entre estado, ação e método no registro centralizado do SDK.</p></li>
+<li><p>Receber o argumento nomeado <code class="docutils literal notranslate"><span class="pre">estado</span></code> na chamada e verificar se corresponde ao estado declarado.</p></li>
+<li><p>Injetar no método original a ação declarada, por meio do argumento nomeado <code class="docutils literal notranslate"><span class="pre">acao</span></code>.</p></li>
 <li><p>Encaminhar a chamada ao método original quando a verificação do estado for satisfeita.</p></li>
 </ul>
-<p>O argumento <code class="docutils literal notranslate"><span class="pre">estado</span></code> é recebido pelo wrapper do decorator para realizar essa verificação e não é repassado ao método original. Por isso, o método decorado não deve declarar <code class="docutils literal notranslate"><span class="pre">estado</span></code> em sua assinatura.</p>
+<p>O argumento <code class="docutils literal notranslate"><span class="pre">estado</span></code> é consumido pelo wrapper e não é repassado ao método original. Por isso, o método decorado não deve declarar <code class="docutils literal notranslate"><span class="pre">estado</span></code> em sua assinatura. Em contrapartida, deve declarar o parâmetro nomeado <code class="docutils literal notranslate"><span class="pre">acao</span></code>, pois o decorator injeta esse valor. A aplicação não deve informar <code class="docutils literal notranslate"><span class="pre">acao</span></code> na chamada do método decorado; se informar, o wrapper lança <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
 <p>A chamada do método deve informar o estado por argumento nomeado:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
     <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
@@ -415,12 +417,12 @@
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>O decorator não executa as regras de negócio do método, não realiza a transição no motor e não substitui a validação de transição feita por <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code>.</p>
+<p>O decorator não executa as regras de negócio do método nem solicita automaticamente a transição ao motor. O método original executa as regras da aplicação e chama <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> quando apropriado. O motor é responsável por validar a ação conforme o YAML e resolver a transição.</p>
 <section id="registro-das-acoes">
 <h4>Registro das ações<a class="headerlink" href="#registro-das-acoes" title="Link para este cabeçalho"></a></h4>
-<p>O registro centralizado mantém as associações entre o par <code class="docutils literal notranslate"><span class="pre">(estado,</span> <span class="pre">acao)</span></code> e o método declarado.</p>
+<p>O registro centralizado mantém as associações entre o par <code class="docutils literal notranslate"><span class="pre">(estado,</span> <span class="pre">acao)</span></code> e a função original declarada pelo decorator.</p>
 <p>A mesma ação pode ser registrada para estados diferentes. Entretanto, uma associação já registrada para o mesmo par <code class="docutils literal notranslate"><span class="pre">(estado,</span> <span class="pre">acao)</span></code> não deve ser sobrescrita por outro método.</p>
-<p>O registro ocorre durante a importação do módulo que contém a declaração do decorator. Isso significa que o Python precisa importar o módulo para executar o decorator e efetuar o registro.</p>
+<p>O registro ocorre durante a importação do módulo que contém a declaração do decorator. Isso significa que o Python precisa importar o módulo para executar o decorator e efetuar o registro. O SDK não realiza descoberta ou importação automática dos módulos da aplicação; essa importação ocorre pelo fluxo normal da própria aplicação.</p>
 <p>O registro não é utilizado para validar declarações durante a inicialização do runtime. Assim, a ausência de uma declaração no YAML não impede, por si só, que <code class="docutils literal notranslate"><span class="pre">configure()</span></code> inicialize o motor. A validade da transição solicitada será verificada pelo motor quando <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> for executado.</p>
 </section>
 </section>
@@ -512,7 +514,7 @@ Método disponível
 <h3>5.3 Chamada do método decorado<a class="headerlink" href="#chamada-do-metodo-decorado" title="Link para este cabeçalho"></a></h3>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Aplicação consumidora
         |
-        | Chamada com estado
+        | Chamada com estado e demais argumentos
         v
      Decorator
         |
@@ -525,11 +527,20 @@ Verificação do estado informado
 Estado compatível           Estado incompatível
         |                          |
         v                          v
-Método original          Exceção de integração
+Injeção da ação             Exceção de integração
+        |
+        v
+Método original da aplicação
+        |
+        v
+Regras de negócio da aplicação
+        |
+        v
+Chamada explícita a processar_transicao()
 </pre></div>
 </div>
-<p>Na chamada do método, o decorator compara o estado informado com o estado declarado. Se forem compatíveis, a execução é encaminhada ao método original. Caso contrário, é lançada a exceção correspondente.</p>
-<p>Essa verificação não substitui a validação da transição pelo motor.</p>
+<p>Na chamada do método, o decorator compara o estado informado com o estado declarado. Se forem compatíveis, injeta a ação declarada no argumento nomeado <code class="docutils literal notranslate"><span class="pre">acao</span></code> e encaminha a execução ao método original. Caso contrário, lança a exceção correspondente. A aplicação não deve fornecer <code class="docutils literal notranslate"><span class="pre">acao</span></code> manualmente na chamada.</p>
+<p>O método original continua responsável por executar as regras de negócio e solicitar explicitamente a transição ao SDK. Essa verificação do decorator não substitui a validação da transição pelo motor.</p>
 </section>
 <section id="validacao-e-resolucao-da-transicao">
 <h3>5.4 Validação e resolução da transição<a class="headerlink" href="#validacao-e-resolucao-da-transicao" title="Link para este cabeçalho"></a></h3>

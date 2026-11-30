@@ -109,23 +109,25 @@
 <li><p>Instancia e disponibiliza o motor.</p></li>
 </ol>
 <p>A chamada de <code class="docutils literal notranslate"><span class="pre">configure()</span></code> com o mesmo caminho já utilizado é idempotente. Se o runtime estiver ativo com outro caminho, será lançada <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>.</p>
+<p>A inicialização não exige que os módulos com métodos decorados sejam importados antes de <code class="docutils literal notranslate"><span class="pre">configure()</span></code>. Porém, esses módulos precisam ser importados pelo fluxo normal da aplicação antes da utilização dos respectivos métodos, pois o registro ocorre quando o Python executa o decorator durante a importação. O SDK não descobre nem importa esses módulos automaticamente.</p>
 </section>
 <section id="declarando-metodos-com-workflow">
 <h2>2. Declarando métodos com <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code><a class="headerlink" href="#declarando-metodos-com-workflow" title="Link para este cabeçalho"></a></h2>
-<p>Importe o decorator:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
+<p>Importe o decorator e a função utilizada para solicitar o processamento da transição:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">processar_transicao</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
 </pre></div>
 </div>
 <p>Associe o método ao estado e à ação correspondentes no YAML:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
     <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
         <span class="c1"># Regras de negócio da aplicação consumidora.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">validar_aprovacao</span><span class="p">(</span><span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">)</span>
 
         <span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
             <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-            <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+            <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="p">,</span>
             <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
         <span class="p">)</span>
 
@@ -136,9 +138,9 @@
         <span class="k">return</span> <span class="n">resultado</span>
 </pre></div>
 </div>
-<p>O decorator recebe somente <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">acao</span></code> na declaração. Na chamada do método, o argumento nomeado <code class="docutils literal notranslate"><span class="pre">estado</span></code> é obrigatório.</p>
-<p>O decorator compara o estado recebido com o estado declarado. Se forem diferentes, lança <code class="docutils literal notranslate"><span class="pre">EstadoWorkflowIncompativelError</span></code>. O argumento <code class="docutils literal notranslate"><span class="pre">estado</span></code> é consumido pelo wrapper e não é repassado ao método original; os demais argumentos são preservados.</p>
-<p>O decorator não chama o motor nem processa a transição automaticamente. A implementação do método deve chamar <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> explicitamente, depois de executar as regras de negócio necessárias.</p>
+<p>O decorator recebe somente <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">acao</span></code> na declaração. Na chamada do método, o argumento nomeado <code class="docutils literal notranslate"><span class="pre">estado</span></code> é obrigatório. O wrapper compara esse valor com o estado declarado; se forem diferentes, lança <code class="docutils literal notranslate"><span class="pre">EstadoWorkflowIncompativelError</span></code>.</p>
+<p>O argumento <code class="docutils literal notranslate"><span class="pre">estado</span></code> é consumido pelo wrapper e não é repassado ao método original. A ação declarada no decorator é injetada automaticamente no método original pelo argumento nomeado <code class="docutils literal notranslate"><span class="pre">acao</span></code>. Portanto, o método decorado deve declarar <code class="docutils literal notranslate"><span class="pre">acao</span></code> em sua assinatura, e a aplicação não deve informar esse argumento na chamada. Se <code class="docutils literal notranslate"><span class="pre">acao</span></code> for informado manualmente, o wrapper lança <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
+<p>O decorator não chama o motor nem processa a transição automaticamente. A implementação do método deve chamar <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> explicitamente, depois de executar as regras de negócio necessárias. A validação do decorator verifica apenas a compatibilidade do estado declarado; a validade da ação e da transição conforme o YAML é verificada pelo motor.</p>
 </section>
 <section id="registro-das-declaracoes">
 <h2>3. Registro das declarações<a class="headerlink" href="#registro-das-declaracoes" title="Link para este cabeçalho"></a></h2>
@@ -150,16 +152,14 @@
 <li><p>Trata o registro repetido da mesma função para a mesma combinação como idempotente.</p></li>
 <li><p>Armazena a função original, sem instanciar serviços da aplicação consumidora.</p></li>
 </ul>
-<p>O registro do decorator acontece quando o Python importa o módulo que contém o método decorado. Entretanto, a inicialização do SDK não depende desse registro: não é necessário importar previamente os serviços para executar <code class="docutils literal notranslate"><span class="pre">configure()</span></code>. A aplicação importa e utiliza seus serviços normalmente, conforme sua própria organização.</p>
+<p>O registro do decorator acontece quando o Python importa o módulo que contém o método decorado. A inicialização do SDK não depende desse registro: não é necessário importar previamente os serviços para executar <code class="docutils literal notranslate"><span class="pre">configure()</span></code>. Entretanto, a aplicação precisa importar os módulos que contêm as declarações pelo seu fluxo normal, antes de chamar os respectivos métodos. O SDK não realiza descoberta ou importação automática desses módulos.</p>
 </section>
 <section id="processando-uma-transicao">
 <h2>4. Processando uma transição<a class="headerlink" href="#processando-uma-transicao" title="Link para este cabeçalho"></a></h2>
-<p>A aplicação utiliza <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> para solicitar explicitamente o processamento:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">processar_transicao</span>
-
-<span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
-    <span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span>
-    <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+<p>A aplicação utiliza <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> para solicitar explicitamente o processamento. Quando o método é chamado por meio de <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code>, utilize a ação recebida no parâmetro <code class="docutils literal notranslate"><span class="pre">acao</span></code>, injetada pelo decorator:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="p">,</span>
     <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
 <span class="p">)</span>
 </pre></div>
@@ -191,20 +191,20 @@
 </section>
 <section id="exemplo-completo-de-integracao">
 <h2>6. Exemplo completo de integração<a class="headerlink" href="#exemplo-completo-de-integracao" title="Link para este cabeçalho"></a></h2>
-<p>O exemplo demonstra a declaração, a inicialização e a chamada de um método decorado:</p>
+<p>O exemplo demonstra a declaração e a chamada de um método decorado. Pressupõe que o módulo que contém <code class="docutils literal notranslate"><span class="pre">SolicitacaoService</span></code> já tenha sido importado pelo fluxo normal da aplicação, de modo que o decorator tenha sido executado.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">configure</span><span class="p">,</span> <span class="n">processar_transicao</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
     <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"pendente"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
         <span class="c1"># Regras de negócio específicas da aplicação.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">validar_aprovacao</span><span class="p">(</span><span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">)</span>
 
         <span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
             <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-            <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+            <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="p">,</span>
             <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
         <span class="p">)</span>
 
@@ -215,7 +215,6 @@
         <span class="k">return</span> <span class="n">resultado</span>
 
 
-<span class="c1"># Inicialização independente dos módulos que declaram decorators.</span>
 <span class="n">configure</span><span class="p">(</span><span class="s2">"workflow.yaml"</span><span class="p">)</span>
 
 <span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
@@ -226,7 +225,7 @@
 <span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">validar_aprovacao()</span></code> representa uma regra de negócio da aplicação e não faz parte do SDK.</p>
+<p><code class="docutils literal notranslate"><span class="pre">validar_aprovacao()</span></code> representa uma regra de negócio da aplicação e não faz parte do SDK. Observe que <code class="docutils literal notranslate"><span class="pre">acao</span></code> não é informada na chamada de <code class="docutils literal notranslate"><span class="pre">aprovar()</span></code>: o decorator injeta o valor declarado em <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code>.</p>
 </section>
 <section id="encerrando-o-runtime">
 <h2>7. Encerrando o runtime<a class="headerlink" href="#encerrando-o-runtime" title="Link para este cabeçalho"></a></h2>
@@ -254,25 +253,28 @@
 <tr class="row-odd"><td><p>Registrar as declarações</p></td>
 <td><p>SDK</p></td>
 </tr>
-<tr class="row-even"><td><p>Verificar estado informado na chamada do método decorado</p></td>
+<tr class="row-even"><td><p>Importar os módulos que contêm declarações decoradas</p></td>
+<td><p>Aplicação consumidora</p></td>
+</tr>
+<tr class="row-odd"><td><p>Verificar estado informado na chamada do método decorado</p></td>
+<td><p>SDK, pelo decorator</p></td>
+</tr>
+<tr class="row-even"><td><p>Injetar a ação declarada no método original</p></td>
+<td><p>SDK, pelo decorator</p></td>
+</tr>
+<tr class="row-odd"><td><p>Executar regras de negócio</p></td>
+<td><p>Aplicação consumidora</p></td>
+</tr>
+<tr class="row-even"><td><p>Solicitar o processamento da transição</p></td>
+<td><p>Aplicação consumidora</p></td>
+</tr>
+<tr class="row-odd"><td><p>Validar a ação e resolver a transição</p></td>
 <td><p>SDK</p></td>
 </tr>
-<tr class="row-odd"><td><p>Verificar compatibilidade do estado na chamada do método</p></td>
-<td><p>Decorator do SDK</p></td>
-</tr>
-<tr class="row-even"><td><p>Executar regras de negócio</p></td>
+<tr class="row-even"><td><p>Atualizar e persistir a entidade</p></td>
 <td><p>Aplicação consumidora</p></td>
 </tr>
-<tr class="row-odd"><td><p>Solicitar o processamento da transição</p></td>
-<td><p>Aplicação consumidora</p></td>
-</tr>
-<tr class="row-even"><td><p>Validar a ação e resolver a transição</p></td>
-<td><p>SDK</p></td>
-</tr>
-<tr class="row-odd"><td><p>Atualizar e persistir a entidade</p></td>
-<td><p>Aplicação consumidora</p></td>
-</tr>
-<tr class="row-even"><td><p>Registrar histórico, auditoria e notificações</p></td>
+<tr class="row-odd"><td><p>Registrar histórico, auditoria e notificações</p></td>
 <td><p>Aplicação consumidora</p></td>
 </tr>
 </tbody>

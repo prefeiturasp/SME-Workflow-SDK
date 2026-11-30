@@ -249,29 +249,30 @@
 
 <span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
     <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
         <span class="c1"># Executar as regras de negócio da aplicação.</span>
         <span class="c1"># ...</span>
 
         <span class="k">return</span> <span class="n">processar_transicao</span><span class="p">(</span>
             <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-            <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+            <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="p">,</span>
             <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
         <span class="p">)</span>
 </pre></div>
 </div>
 <p>O decorator registra a associação quando o módulo é importado. Na chamada do método, o argumento nomeado <code class="docutils literal notranslate"><span class="pre">estado</span></code> é obrigatório e deve corresponder ao estado declarado. Esse argumento é consumido pelo decorator e não é repassado ao método original.</p>
+<p>A ação declarada em <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code> é injetada automaticamente no método original pelo argumento nomeado <code class="docutils literal notranslate"><span class="pre">acao</span></code>. Por isso, o método deve declarar <code class="docutils literal notranslate"><span class="pre">acao</span></code> em sua assinatura, mas a aplicação não deve informar esse argumento na chamada. Se <code class="docutils literal notranslate"><span class="pre">acao</span></code> for informado manualmente, o wrapper lança <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
 <p>O decorator não executa automaticamente a transição. A aplicação chama <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> explicitamente dentro do método, no momento adequado às suas regras de negócio.</p>
 </section>
 <section id="inicializar-o-sdk">
 <h2>Inicializar o SDK<a class="headerlink" href="#inicializar-o-sdk" title="Link para este cabeçalho"></a></h2>
-<p>A aplicação consumidora precisa apenas informar o caminho do arquivo YAML:</p>
+<p>A aplicação consumidora precisa informar o caminho do arquivo YAML:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">configure</span>
 
 <span class="n">configure</span><span class="p">(</span><span class="s2">"workflow.yaml"</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Durante a inicialização, o SDK carrega e valida a configuração YAML e disponibiliza o motor. Não verifica nesse momento se os estados e as ações declarados nos decorators estão presentes no YAML. Também não exige importações manuais dos serviços que utilizam <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code>.</p>
+<p>Durante a inicialização, o SDK carrega e valida a configuração YAML e disponibiliza o motor. Não verifica nesse momento se os estados e as ações declarados nos decorators estão presentes no YAML. A chamada de <code class="docutils literal notranslate"><span class="pre">configure()</span></code> não depende da importação prévia dos serviços. Entretanto, os módulos que contêm métodos decorados precisam ser importados pelo fluxo normal da aplicação para que os decorators sejam executados e registrem as declarações. O SDK não realiza descoberta ou importação automática desses módulos.</p>
 </section>
 <section id="executar-uma-acao">
 <h2>Executar uma ação<a class="headerlink" href="#executar-uma-acao" title="Link para este cabeçalho"></a></h2>

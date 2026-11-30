@@ -134,7 +134,7 @@
 
 <span class="sd">            class SolicitacaoService:</span>
 <span class="sd">                @workflow(estado="pendente", acao="aprovar")</span>
-<span class="sd">                def aprovar(self, solicitacao, usuario):</span>
+<span class="sd">                def aprovar(self, * , acao, solicitacao, usuario):</span>
 <span class="sd">                    # Regras de negócio da aplicação consumidora.</span>
 <span class="sd">                    return solicitacao</span>
 
@@ -160,6 +160,7 @@
         <span class="p">)</span>
 
     <span class="n">estado_declarado</span> <span class="o">=</span> <span class="n">estado</span>
+    <span class="n">acao_declarada</span> <span class="o">=</span> <span class="n">acao</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">decorator</span><span class="p">(</span><span class="n">metodo</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Registra o método e cria o wrapper de validação.</span>
@@ -191,8 +192,8 @@
             <span class="p">)</span>
 
         <span class="n">registro_acoes</span><span class="o">.</span><span class="n">registrar</span><span class="p">(</span>
-            <span class="n">estado</span><span class="o">=</span><span class="n">estado</span><span class="p">,</span>
-            <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="p">,</span>
+            <span class="n">estado</span><span class="o">=</span><span class="n">estado_declarado</span><span class="p">,</span>
+            <span class="n">acao</span><span class="o">=</span><span class="n">acao_declarada</span><span class="p">,</span>
             <span class="n">metodo</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">metodo</span><span class="p">),</span>
         <span class="p">)</span>
 
@@ -221,6 +222,7 @@
 <span class="sd">            Raises:</span>
 <span class="sd">                EstadoWorkflowIncompativelError: Se o estado recebido</span>
 <span class="sd">                    for diferente do estado declarado no decorator.</span>
+<span class="sd">                TypeError: Se a ação for passada como parâmetro.</span>
 
 <span class="sd">            Returns:</span>
 <span class="sd">                Retorno: O resultado produzido pela execução do método</span>
@@ -228,11 +230,17 @@
 <span class="sd">            """</span>
             <span class="k">if</span> <span class="n">estado</span> <span class="o">!=</span> <span class="n">estado_declarado</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">EstadoWorkflowIncompativelError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"A ação '</span><span class="si">{</span><span class="n">acao</span><span class="si">}</span><span class="s2">' foi declarada para o estado "</span>
-                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">estado_declarado</span><span class="si">}</span><span class="s2">', mas recebeu o estado "</span>
-                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">estado</span><span class="si">}</span><span class="s2">'."</span>
+                    <span class="sa">f</span><span class="s2">"A ação '</span><span class="si">{</span><span class="n">acao_declarada</span><span class="si">}</span><span class="s2">' foi declarada para o estado "</span>
+                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">estado_declarado</span><span class="si">}</span><span class="s2">', mas recebeu o estado '</span><span class="si">{</span><span class="n">estado</span><span class="si">}</span><span class="s2">'."</span>
                 <span class="p">)</span>
-            <span class="k">return</span> <span class="n">metodo</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="s2">"acao"</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                    <span class="s2">"O parâmetro 'acao' é definido pelo decorator @workflow "</span>
+                    <span class="s2">"e não deve ser informado na chamada do método."</span>
+                <span class="p">)</span>
+
+            <span class="k">return</span> <span class="n">metodo</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="n">acao_declarada</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="n">wrapper</span>
 
