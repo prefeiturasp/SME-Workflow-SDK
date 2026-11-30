@@ -1,0 +1,270 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="pt-BR" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sme_workflow_sdk.integracao.decorators &mdash; Documentação SME Workflow SDK 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+
+  
+    <link rel="canonical" href="https://prefeiturasp.github.io/SME-Workflow-SDK/_modules/sme_workflow_sdk/integracao/decorators.html" />
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../_static/translations.js?v=71a39b36"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Índice" href="../../../genindex.html" />
+    <link rel="search" title="Buscar" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            SME Workflow SDK
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Pesquisar documentos" aria-label="Pesquisar documentos" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
+              <p class="caption" role="heading"><span class="caption-text">Conteúdo</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../primeiros_passos.html">Primeiros passos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configurando_workflow.html">Configurando workflows</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../integrando_aplicacao.html">Integração com a aplicação</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tratamento_excecoes.html">Tratamento de exceções</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../arquitetura.html">Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/index.html">Referência da API</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Menu de navegação móvel" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">SME Workflow SDK</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Navegação da página">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Código do módulo</a></li>
+      <li class="breadcrumb-item active">sme_workflow_sdk.integracao.decorators</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Código-fonte para sme_workflow_sdk.integracao.decorators</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Decorators para declarar ações associadas aos estados do workflow."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">wraps</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.excecoes.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DeclaracaoWorkflowInvalidaError</span><span class="p">,</span>
+    <span class="n">EstadoWorkflowIncompativelError</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao.registro_acoes</span><span class="w"> </span><span class="kn">import</span> <span class="n">registro_acoes</span>
+
+
+<div class="viewcode-block" id="workflow">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.decorators.workflow">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">workflow</span><span class="p">[</span><span class="n">Retorno</span><span class="p">](</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">]],</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Associa um método da aplicação consumidora a um estado e uma ação.</span>
+
+<span class="sd">    Ao ser chamado, o método decorado exige o estado atual da entidade, compara</span>
+<span class="sd">    esse estado com o declarado e valida a transição por meio do motor</span>
+<span class="sd">    configurado no runtime. Somente após a validação bem-sucedida a</span>
+<span class="sd">    implementação original é executada.</span>
+
+<span class="sd">    O argumento ``estado`` é consumido pelo decorator e não é repassado ao</span>
+<span class="sd">    método original.</span>
+
+<span class="sd">    O método original é armazenado no registro centralizado para permitir que</span>
+<span class="sd">    o SDK localize a implementação associada à combinação de estado e ação,</span>
+<span class="sd">    sem instanciar classes da aplicação consumidora.</span>
+
+<span class="sd">    A validação de duplicidade é realizada pelo :class:`RegistroAcoes</span>
+<span class="sd">    &lt;sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes&gt;`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        estado (str): Nome do estado do workflow ao qual o método será</span>
+<span class="sd">            associado.</span>
+<span class="sd">        acao (str): Nome da ação do workflow executada pelo método.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        DeclaracaoWorkflowInvalidaError: e o estado ou a ação não forem</span>
+<span class="sd">            strings não vazias ou se o objeto decorado não for chamável.</span>
+<span class="sd">        AcaoDuplicadaError: Se já existir outro método registrado para</span>
+<span class="sd">            a mesma combinação de estado e ação.</span>
+<span class="sd">        EstadoWorkflowIncompativelError: Se o estado recebido na chamada for</span>
+<span class="sd">            diferente do estado declarado no decorator.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Callable[..., Retorno]: Um decorator que registra o método e retorna</span>
+<span class="sd">        uma função que valida a transição antes de executar o método original.</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        .. code-block:: python</span>
+
+<span class="sd">            class SolicitacaoService:</span>
+<span class="sd">                @workflow(estado="pendente", acao="aprovar")</span>
+<span class="sd">                def aprovar(self, solicitacao, usuario):</span>
+<span class="sd">                    # Regras de negócio da aplicação consumidora.</span>
+<span class="sd">                    return solicitacao</span>
+
+<span class="sd">        A chamada do método exige o estado atual:</span>
+
+<span class="sd">       .. code-block:: python</span>
+
+<span class="sd">            resultado = servico.aprovar(</span>
+<span class="sd">                estado=solicitacao.status,</span>
+<span class="sd">                solicitacao=solicitacao,</span>
+<span class="sd">                usuario=usuario,</span>
+<span class="sd">            )</span>
+
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">estado</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">estado</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">DeclaracaoWorkflowInvalidaError</span><span class="p">(</span>
+            <span class="s2">"O parâmetro 'estado' deve ser uma string não vazia."</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">acao</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">acao</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">DeclaracaoWorkflowInvalidaError</span><span class="p">(</span>
+            <span class="s2">"O parâmetro 'acao' deve ser uma string não vazia."</span>
+        <span class="p">)</span>
+
+    <span class="n">estado_declarado</span> <span class="o">=</span> <span class="n">estado</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">decorator</span><span class="p">(</span><span class="n">metodo</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Registra o método e cria o wrapper de validação.</span>
+
+<span class="sd">        O método original é armazenado no registro centralizado. Em seguida,</span>
+<span class="sd">        é criado um wrapper que intercepta as chamadas, obtém o motor</span>
+<span class="sd">        configurado e valida a transição antes de executar a implementação</span>
+<span class="sd">        original.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            metodo (Callable[..., Retorno]): Função ou método da aplicação</span>
+<span class="sd">                consumidora associado ao estado e à ação declarados.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            DeclaracaoWorkflowInvalidaError: Se o objeto recebido não for</span>
+<span class="sd">                chamável.</span>
+<span class="sd">            EstadoWorkflowIncompativelError: Se outro método já estiver</span>
+<span class="sd">                registrado para a mesma combinação de estado e ação.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Callable[..., Retorno]:  Um wrapper que preserva os metadados do</span>
+<span class="sd">            método original e realiza a validação da transição antes de sua</span>
+<span class="sd">            execução.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">metodo</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">DeclaracaoWorkflowInvalidaError</span><span class="p">(</span>
+                <span class="s2">"O decorator @workflow deve ser aplicado a um método ou "</span>
+                <span class="s2">"função."</span>
+            <span class="p">)</span>
+
+        <span class="n">registro_acoes</span><span class="o">.</span><span class="n">registrar</span><span class="p">(</span>
+            <span class="n">estado</span><span class="o">=</span><span class="n">estado</span><span class="p">,</span>
+            <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="p">,</span>
+            <span class="n">metodo</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">metodo</span><span class="p">),</span>
+        <span class="p">)</span>
+
+        <span class="nd">@wraps</span><span class="p">(</span><span class="n">metodo</span><span class="p">)</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span>
+            <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+            <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Retorno</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">"""Valida a transição e executa o método original.</span>
+
+<span class="sd">            O estado recebido é comparado com o estado declarado no decorator.</span>
+<span class="sd">            Em seguida, o motor configurado no runtime valida se a ação está</span>
+<span class="sd">            permitida conforme a configuração do workflow.</span>
+
+<span class="sd">            O argumento ``estado`` não é repassado ao método original.</span>
+<span class="sd">            Os demais argumentos posicionais e nomeados são preservados.</span>
+
+<span class="sd">            Args:</span>
+<span class="sd">                *args: (Any): Argumentos posicionais destinados ao método</span>
+<span class="sd">                    original.</span>
+<span class="sd">                estado (str):  Estado atual da entidade que será validada.</span>
+<span class="sd">                **kwargs (Any): Argumentos nomeados destinados ao método</span>
+<span class="sd">                    original.</span>
+
+<span class="sd">            Raises:</span>
+<span class="sd">                EstadoWorkflowIncompativelError: Se o estado recebido</span>
+<span class="sd">                    for diferente do estado declarado no decorator.</span>
+
+<span class="sd">            Returns:</span>
+<span class="sd">                Retorno: O resultado produzido pela execução do método</span>
+<span class="sd">                    original.</span>
+<span class="sd">            """</span>
+            <span class="k">if</span> <span class="n">estado</span> <span class="o">!=</span> <span class="n">estado_declarado</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">EstadoWorkflowIncompativelError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"A ação '</span><span class="si">{</span><span class="n">acao</span><span class="si">}</span><span class="s2">' foi declarada para o estado "</span>
+                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">estado_declarado</span><span class="si">}</span><span class="s2">', mas recebeu o estado "</span>
+                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">estado</span><span class="si">}</span><span class="s2">'."</span>
+                <span class="p">)</span>
+            <span class="k">return</span> <span class="n">metodo</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">wrapper</span>
+
+    <span class="k">return</span> <span class="n">decorator</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Direitos autorais 2026, SME São Paulo.</p>
+  </div>
+
+  Compilado com <a href="https://www.sphinx-doc.org/">Sphinx</a> usando um
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">tema</a>
+    fornecido por <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

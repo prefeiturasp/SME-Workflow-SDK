@@ -61,11 +61,13 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#sme_workflow_sdk.runtime.configure"><code class="docutils literal notranslate"><span class="pre">configure()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#sme_workflow_sdk.runtime.get_workflow"><code class="docutils literal notranslate"><span class="pre">get_workflow()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#sme_workflow_sdk.runtime.processar_transicao"><code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#sme_workflow_sdk.runtime.shutdown"><code class="docutils literal notranslate"><span class="pre">shutdown()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="configuracao.html">Configuração</a></li>
 <li class="toctree-l2"><a class="reference internal" href="aplicacao.html">Camada de Aplicação</a></li>
+<li class="toctree-l2"><a class="reference internal" href="integracao.html">Integração</a></li>
 <li class="toctree-l2"><a class="reference internal" href="dominio.html">Domínio</a></li>
 <li class="toctree-l2"><a class="reference internal" href="excecoes.html">Exceções</a></li>
 </ul>
@@ -201,6 +203,27 @@ já esteja inicializado com outro caminho, uma exceção será lançada.</p>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="aplicacao.html#sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow" title="sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow"><code class="xref py py-class docutils literal notranslate"><span class="pre">MotorWorkflow</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="sme_workflow_sdk.runtime.processar_transicao">
+<span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.runtime.</span></span><span class="sig-name descname"><span class="pre">processar_transicao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">autor</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/runtime.html#processar_transicao"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.runtime.processar_transicao" title="Link para esta definição"></a></dt>
+<dd><p>Processa uma transição de estado do workflow.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>estado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Estado atual do workflow.</p></li>
+<li><p><strong>acao</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Ação solicitada para a transição.</p></li>
+<li><p><strong>autor</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Identificação do responsável pela operação.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p>Resultado da transição processada.</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>

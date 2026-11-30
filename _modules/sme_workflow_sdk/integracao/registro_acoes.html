@@ -1,0 +1,224 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="pt-BR" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sme_workflow_sdk.integracao.registro_acoes &mdash; Documentação SME Workflow SDK 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+
+  
+    <link rel="canonical" href="https://prefeiturasp.github.io/SME-Workflow-SDK/_modules/sme_workflow_sdk/integracao/registro_acoes.html" />
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../_static/translations.js?v=71a39b36"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Índice" href="../../../genindex.html" />
+    <link rel="search" title="Buscar" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            SME Workflow SDK
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Pesquisar documentos" aria-label="Pesquisar documentos" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
+              <p class="caption" role="heading"><span class="caption-text">Conteúdo</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../primeiros_passos.html">Primeiros passos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configurando_workflow.html">Configurando workflows</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../integrando_aplicacao.html">Integração com a aplicação</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tratamento_excecoes.html">Tratamento de exceções</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../arquitetura.html">Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/index.html">Referência da API</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Menu de navegação móvel" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">SME Workflow SDK</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Navegação da página">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Código do módulo</a></li>
+      <li class="breadcrumb-item active">sme_workflow_sdk.integracao.registro_acoes</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Código-fonte para sme_workflow_sdk.integracao.registro_acoes</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Registro centralizado dos métodos associados às ações do workflow."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.excecoes.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcaoDuplicadaError</span>
+
+<span class="c1"># Tipo utilizado para representar os métodos registrados para as ações.</span>
+<span class="n">MetodoWorkflow</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="RegistroAcoes">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">RegistroAcoes</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Armazena métodos associados a combinações de estado e ação.</span>
+
+<span class="sd">    O registro mantém referências às funções originais, sem criar ou</span>
+<span class="sd">    armazenar instâncias das classes da aplicação consumidora.</span>
+
+<span class="sd">    Cada associação é identificada por uma chave composta pelo estado</span>
+<span class="sd">    e pela ação. Não permite que métodos diferentes sejam registrados</span>
+<span class="sd">    para a mesma combinação.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Inicializa um registro vazio de ações."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_acoes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">MetodoWorkflow</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+<div class="viewcode-block" id="RegistroAcoes.registrar">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes.registrar">[documentos]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">registrar</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">metodo</span><span class="p">:</span> <span class="n">MetodoWorkflow</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Registra um método para uma combinação de estado e ação.</span>
+
+<span class="sd">        Se a combinação já estiver registrada pelo mesmo método, a operação</span>
+<span class="sd">        será considerada idempotente. Caso outro método esteja associado</span>
+<span class="sd">        à mesma combinação, será lançada uma exceção.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            estado (str): Nome do estado ao qual o método será associado.</span>
+<span class="sd">            acao (str): Nome da ação executada no estado informado.</span>
+<span class="sd">            metodo (MetodoWorkflow): Referência da função ou método a ser</span>
+<span class="sd">                registrado.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            AcaoDuplicadaError: Se outro método já estiver registrado</span>
+<span class="sd">                para a mesma combinação de estado e ação.</span>
+<span class="sd">        """</span>
+        <span class="n">chave</span> <span class="o">=</span> <span class="p">(</span><span class="n">estado</span><span class="p">,</span> <span class="n">acao</span><span class="p">)</span>
+        <span class="n">metodo_existente</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_acoes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">chave</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">metodo_existente</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">metodo_existente</span> <span class="ow">is</span> <span class="n">metodo</span><span class="p">:</span>
+                <span class="k">return</span>
+
+            <span class="k">raise</span> <span class="n">AcaoDuplicadaError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Já existe um método registrado para o estado "</span>
+                <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">estado</span><span class="si">}</span><span class="s2">' e a ação '</span><span class="si">{</span><span class="n">acao</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="n">metodo_existente</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_acoes</span><span class="p">[</span><span class="n">chave</span><span class="p">]</span> <span class="o">=</span> <span class="n">metodo</span></div>
+
+
+<div class="viewcode-block" id="RegistroAcoes.obter">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes.obter">[documentos]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">obter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MetodoWorkflow</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Obtém o método associado a uma combinação de estado e ação.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            estado (str): Nome do estado utilizado na consulta.</span>
+<span class="sd">            acao (str): Nome da ação utilizada na consulta.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            MetodoWorkflow | None: O método registrado para a combinação</span>
+<span class="sd">                informada ou None quando não existir associação.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_acoes</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">estado</span><span class="p">,</span> <span class="n">acao</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="RegistroAcoes.listar">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes.listar">[documentos]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">listar</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">MetodoWorkflow</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Retorna uma cópia das ações registradas.</span>
+
+<span class="sd">        A cópia permite consultar as associações sem possibilitar alterações</span>
+<span class="sd">        diretas no dicionário interno do registro.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            dict[tuple[str, str], MetodoWorkflow]: Dicionário contendo as</span>
+<span class="sd">                combinações de estado e ação e seus respectivos métodos</span>
+<span class="sd">                registrados.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_acoes</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="RegistroAcoes.limpar">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes.limpar">[documentos]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">limpar</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Remove todas as associações do registro.</span>
+
+<span class="sd">        Após a execução, nenhuma combinação de estado e ação permanecerá</span>
+<span class="sd">        registrada nesta instância.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_acoes</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span></div>
+</div>
+
+
+
+<span class="n">registro_acoes</span> <span class="o">=</span> <span class="n">RegistroAcoes</span><span class="p">()</span>
+<span class="sd">"""Instância global utilizada para centralizar o registro de ações."""</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Direitos autorais 2026, SME São Paulo.</p>
+  </div>
+
+  Compilado com <a href="https://www.sphinx-doc.org/">Sphinx</a> usando um
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">tema</a>
+    fornecido por <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

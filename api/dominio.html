@@ -23,7 +23,7 @@
     <link rel="index" title="Índice" href="../genindex.html" />
     <link rel="search" title="Buscar" href="../search.html" />
     <link rel="next" title="Exceções" href="excecoes.html" />
-    <link rel="prev" title="Camada de Aplicação" href="aplicacao.html" /> 
+    <link rel="prev" title="Integração" href="integracao.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -56,6 +56,7 @@
 <li class="toctree-l2"><a class="reference internal" href="runtime.html">Runtime</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuracao.html">Configuração</a></li>
 <li class="toctree-l2"><a class="reference internal" href="aplicacao.html">Camada de Aplicação</a></li>
+<li class="toctree-l2"><a class="reference internal" href="integracao.html">Integração</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Domínio</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#module-sme_workflow_sdk.dominio.entidades">Entidades</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.dominio.entidades.Acao"><code class="docutils literal notranslate"><span class="pre">Acao</span></code></a></li>
@@ -483,7 +484,7 @@ um objeto datetime com fuso horário definido.</p>
 <h2>Resultado do workflow<a class="headerlink" href="#resultado-do-workflow" title="Link para este cabeçalho"></a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="sme_workflow_sdk.dominio.resultado.ResultadoWorkflow">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.dominio.resultado.</span></span><span class="sig-name descname"><span class="pre">ResultadoWorkflow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">identificador</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado_anterior</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">proximo_estado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terminal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sucesso</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mensagem</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inicio</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fim</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">autor</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">contexto</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/dominio/resultado.html#ResultadoWorkflow"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.dominio.resultado.ResultadoWorkflow" title="Link para esta definição"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.dominio.resultado.</span></span><span class="sig-name descname"><span class="pre">ResultadoWorkflow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">identificador</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado_anterior</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">proximo_estado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terminal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sucesso</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mensagem</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inicio</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fim</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">autor</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/dominio/resultado.html#ResultadoWorkflow"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.dominio.resultado.ResultadoWorkflow" title="Link para esta definição"></a></dt>
 <dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Representa o resultado de uma execução do workflow.</p>
 <p>Reúne as informações necessárias para identificar uma execução,
@@ -507,8 +508,6 @@ podem manter o estado anterior como próximo estado.</p>
 <li><p><strong>inicio</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code></a></span>) – Data e hora de início da execução.</p></li>
 <li><p><strong>fim</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code></a></span>) – Data e hora de término da execução.</p></li>
 <li><p><strong>autor</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Identificação do autor responsável pela execução.</p></li>
-<li><p><strong>contexto</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#sme_workflow_sdk.dominio.contexto.ContextoExecucao" title="sme_workflow_sdk.dominio.contexto.ContextoExecucao"><code class="xref py py-class docutils literal notranslate"><span class="pre">ContextoExecucao</span></code></a></span>) – Contexto associado à execução, representado por
-uma instância de <a class="reference internal" href="#sme_workflow_sdk.dominio.contexto.ContextoExecucao" title="sme_workflow_sdk.dominio.contexto.ContextoExecucao"><code class="xref py py-class docutils literal notranslate"><span class="pre">ContextoExecucao</span></code></a>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Parâmetros<span class="colon">:</span></dt>
@@ -523,7 +522,6 @@ uma instância de <a class="reference internal" href="#sme_workflow_sdk.dominio.
 <li><p><strong>inicio</strong> (<a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(em Python v3.15)"><em>datetime</em></a>)</p></li>
 <li><p><strong>fim</strong> (<a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(em Python v3.15)"><em>datetime</em></a>)</p></li>
 <li><p><strong>autor</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>)</p></li>
-<li><p><strong>contexto</strong> (<a class="reference internal" href="#sme_workflow_sdk.dominio.contexto.ContextoExecucao" title="sme_workflow_sdk.dominio.contexto.ContextoExecucao"><em>ContextoExecucao</em></a>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -575,11 +573,6 @@ uma instância de <a class="reference internal" href="#sme_workflow_sdk.dominio.
 <dl class="py attribute">
 <dt class="sig sig-object py" id="sme_workflow_sdk.dominio.resultado.ResultadoWorkflow.autor">
 <span class="sig-name descname"><span class="pre">autor</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#sme_workflow_sdk.dominio.resultado.ResultadoWorkflow.autor" title="Link para esta definição"></a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="sme_workflow_sdk.dominio.resultado.ResultadoWorkflow.contexto">
-<span class="sig-name descname"><span class="pre">contexto</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#sme_workflow_sdk.dominio.contexto.ContextoExecucao" title="sme_workflow_sdk.dominio.contexto.ContextoExecucao"><span class="pre">ContextoExecucao</span></a></span><a class="headerlink" href="#sme_workflow_sdk.dominio.resultado.ResultadoWorkflow.contexto" title="Link para esta definição"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -804,7 +797,7 @@ sublinhados no início ou no fim, nem sublinhados consecutivos.</p>
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Rodapé">
-        <a href="aplicacao.html" class="btn btn-neutral float-left" title="Camada de Aplicação" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Anterior</a>
+        <a href="integracao.html" class="btn btn-neutral float-left" title="Integração" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Anterior</a>
         <a href="excecoes.html" class="btn btn-neutral float-right" title="Exceções" accesskey="n" rel="next">Próximo <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

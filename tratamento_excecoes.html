@@ -54,9 +54,10 @@
 <li class="toctree-l2"><a class="reference internal" href="#categorias-de-excecoes">1. Categorias de exceções</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#excecoes-de-configuracao">Exceções de configuração</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#excecoes-de-workflow">Exceções de workflow</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#excecoes-de-integracao">Exceções de integração</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#tratando-excecoes-na-validacao">2. Tratando exceções na validação</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#falhas-no-processamento">2. Falhas no processamento</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#tratando-falhas-na-inicializacao">3. Tratando falhas na inicialização</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#runtime-nao-inicializado">4. Runtime não inicializado</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#boas-praticas">5. Boas práticas</a></li>
@@ -93,7 +94,7 @@
              
   <section id="tratamento-de-excecoes">
 <h1>Tratamento de exceções<a class="headerlink" href="#tratamento-de-excecoes" title="Link para este cabeçalho"></a></h1>
-<p>O SME Workflow SDK utiliza exceções específicas para indicar problemas relacionados à configuração do workflow e à execução de suas operações.</p>
+<p>O SME Workflow SDK utiliza exceções específicas para indicar problemas na configuração, nas declarações dos decorators, na inicialização do runtime e no processamento das transições.</p>
 <p>O tratamento adequado dessas exceções permite que a aplicação consumidora identifique a causa da falha e apresente uma resposta apropriada, sem expor detalhes internos do SDK.</p>
 <section id="categorias-de-excecoes">
 <h2>1. Categorias de exceções<a class="headerlink" href="#categorias-de-excecoes" title="Link para este cabeçalho"></a></h2>
@@ -140,38 +141,66 @@
 </table>
 <p>Consulte o módulo <code class="docutils literal notranslate"><span class="pre">sme_workflow_sdk.excecoes.workflow</span></code> para conhecer a implementação dessas exceções.</p>
 </section>
+<section id="excecoes-de-integracao">
+<h3>Exceções de integração<a class="headerlink" href="#excecoes-de-integracao" title="Link para este cabeçalho"></a></h3>
+<p>O pacote de integração disponibiliza exceções relacionadas às declarações realizadas pelos decorators.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exceção</p></th>
+<th class="head"><p>Situação</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DeclaracaoWorkflowInvalidaError</span></code></p></td>
+<td><p>O estado ou a ação declarados são inválidos, ou o decorator foi aplicado a um objeto não chamável.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">AcaoDuplicadaError</span></code></p></td>
+<td><p>Outro método já está registrado para a mesma combinação de estado e ação.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">EstadoWorkflowIncompativelError</span></code></p></td>
+<td><p>O estado recebido na chamada do método decorado é diferente do estado declarado.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Essas exceções podem ocorrer durante a execução de <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code>, quando o estado ou a ação solicitados não forem compatíveis com a configuração YAML. A inicialização não compara as declarações dos decorators com o YAML.</p>
 </section>
-<section id="tratando-excecoes-na-validacao">
-<h2>2. Tratando exceções na validação<a class="headerlink" href="#tratando-excecoes-na-validacao" title="Link para este cabeçalho"></a></h2>
-<p>A aplicação consumidora deve tratar as exceções que podem ser lançadas durante a validação da ação.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_workflow</span>
+</section>
+<section id="falhas-no-processamento">
+<h2>2. Falhas no processamento<a class="headerlink" href="#falhas-no-processamento" title="Link para este cabeçalho"></a></h2>
+<p>A aplicação solicita o processamento por meio de <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">processar_transicao</span>
+
+<span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span>
+    <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+    <span class="n">autor</span><span class="o">=</span><span class="s2">"usuario_sistema"</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>A chamada pode lançar exceções quando o runtime não estiver inicializado, o estado não existir, a ação não estiver disponível ou a transição for inválida.</p>
+<p>Exemplo de tratamento:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">processar_transicao</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.excecoes.workflow</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">AcaoInvalidaError</span><span class="p">,</span>
     <span class="n">EstadoInvalidoError</span><span class="p">,</span>
     <span class="n">TransicaoInvalidaError</span><span class="p">,</span>
 <span class="p">)</span>
 
-
-<span class="k">def</span><span class="w"> </span><span class="nf">validar_acao</span><span class="p">(</span><span class="n">estado_atual</span><span class="p">,</span> <span class="n">acao</span><span class="p">):</span>
-    <span class="n">motor</span> <span class="o">=</span> <span class="n">get_workflow</span><span class="p">()</span>
-
-    <span class="k">try</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">motor</span><span class="o">.</span><span class="n">validar</span><span class="p">(</span>
-            <span class="n">estado_atual</span><span class="o">=</span><span class="n">estado_atual</span><span class="p">,</span>
-            <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="p">,</span>
-        <span class="p">)</span>
-
-    <span class="k">except</span> <span class="n">EstadoInvalidoError</span><span class="p">:</span>
-        <span class="c1"># Tratar estado não reconhecido.</span>
-        <span class="k">raise</span>
-
-    <span class="k">except</span> <span class="n">AcaoInvalidaError</span><span class="p">:</span>
-        <span class="c1"># Tratar ação não disponível para o estado.</span>
-        <span class="k">raise</span>
-
-    <span class="k">except</span> <span class="n">TransicaoInvalidaError</span><span class="p">:</span>
-        <span class="c1"># Tratar inconsistência na transição.</span>
-        <span class="k">raise</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
+        <span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span>
+        <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+        <span class="n">autor</span><span class="o">=</span><span class="s2">"usuario_sistema"</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="k">except</span> <span class="n">EstadoInvalidoError</span><span class="p">:</span>
+    <span class="c1"># Tratar estado não reconhecido.</span>
+    <span class="k">raise</span>
+<span class="k">except</span> <span class="n">AcaoInvalidaError</span><span class="p">:</span>
+    <span class="c1"># Tratar ação não permitida.</span>
+    <span class="k">raise</span>
+<span class="k">except</span> <span class="n">TransicaoInvalidaError</span><span class="p">:</span>
+    <span class="c1"># Tratar transição inconsistente.</span>
+    <span class="k">raise</span>
 </pre></div>
 </div>
 <p>Os tratamentos apresentados são ilustrativos. A aplicação deve definir como cada situação será convertida em uma resposta adequada ao seu contexto.</p>
@@ -197,32 +226,18 @@
 </section>
 <section id="runtime-nao-inicializado">
 <h2>4. Runtime não inicializado<a class="headerlink" href="#runtime-nao-inicializado" title="Link para este cabeçalho"></a></h2>
-<p>As funções <code class="docutils literal notranslate"><span class="pre">get_workflow()</span></code> e operações que dependem do runtime exigem que o SDK tenha sido inicializado previamente.</p>
-<p>Caso a aplicação tente recuperar o motor antes da inicialização, será lançada uma exceção <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_workflow</span>
-
-
-<span class="k">try</span><span class="p">:</span>
-    <span class="n">motor</span> <span class="o">=</span> <span class="n">get_workflow</span><span class="p">()</span>
-
-<span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
-    <span class="c1"># O runtime ainda não foi inicializado.</span>
-    <span class="k">raise</span>
-</pre></div>
-</div>
-<p>Garanta que <code class="docutils literal notranslate"><span class="pre">configure()</span></code> seja executado antes de disponibilizar operações que dependam do workflow.</p>
+<p><code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> depende do runtime configurado. Se a aplicação tentar processar uma transição antes de chamar <code class="docutils literal notranslate"><span class="pre">configure()</span></code>, será lançada <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>.</p>
+<p>Garanta que o SDK seja inicializado antes de disponibilizar operações que dependam do workflow.</p>
 </section>
 <section id="boas-praticas">
 <h2>5. Boas práticas<a class="headerlink" href="#boas-praticas" title="Link para este cabeçalho"></a></h2>
-<p>Ao integrar o tratamento de exceções do SDK à aplicação, considere as seguintes recomendações:</p>
 <ul class="simple">
-<li><p>Inicialize o SDK antes de executar operações de workflow.</p></li>
-<li><p>Trate as exceções específicas sempre que precisar diferenciar os motivos da falha.</p></li>
-<li><p>Evite capturar exceções genéricas sem registrar ou tratar adequadamente o erro.</p></li>
-<li><p>Não exponha mensagens técnicas internas diretamente ao usuário final.</p></li>
-<li><p>Registre informações suficientes para permitir a investigação de falhas.</p></li>
-<li><p>Não atualize o estado persistido da entidade quando a validação ou as regras de negócio falharem.</p></li>
-<li><p>Mantenha as regras de tratamento e apresentação de erros sob responsabilidade da aplicação consumidora.</p></li>
+<li><p>Garanta que os módulos que contêm serviços decorados sejam importados normalmente pela aplicação antes de utilizar esses serviços.</p></li>
+<li><p>Inicialize o SDK antes de processar transições.</p></li>
+<li><p>Trate exceções específicas quando precisar diferenciar as causas da falha.</p></li>
+<li><p>Registre informações suficientes para investigar erros.</p></li>
+<li><p>Não atualize o estado persistido quando o processamento ou as regras de negócio falharem.</p></li>
+<li><p>Mantenha o tratamento e a apresentação de erros sob responsabilidade da aplicação consumidora.</p></li>
 </ul>
 </section>
 <section id="referencia-da-api">

@@ -58,9 +58,9 @@
 <li class="toctree-l3"><a class="reference internal" href="#estrutura-da-configuracao">Estrutura da configuração</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="#declarar-uma-acao-com-decorator">Declarar uma ação com decorator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#inicializar-o-sdk">Inicializar o SDK</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#validar-uma-acao">Validar uma ação</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#produzir-o-resultado-da-execucao">Produzir o resultado da execução</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#executar-uma-acao">Executar uma ação</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#encerrar-o-runtime">Encerrar o runtime</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#proximos-passos">Próximos passos</a></li>
 </ul>
@@ -98,7 +98,7 @@
              
   <section id="primeiros-passos">
 <h1>Primeiros passos<a class="headerlink" href="#primeiros-passos" title="Link para este cabeçalho"></a></h1>
-<p>Este guia apresenta o processo inicial para instalar o SME Workflow SDK, configurar um workflow e realizar a primeira integração em uma aplicação Python.</p>
+<p>Este guia apresenta a instalação do SME Workflow SDK, a configuração de um workflow e a primeira integração utilizando decorators.</p>
 <section id="instalacao">
 <h2>Instalação<a class="headerlink" href="#instalacao" title="Link para este cabeçalho"></a></h2>
 <section id="pre-requisitos">
@@ -240,91 +240,87 @@
 <p>Um estado terminal deve possuir <code class="docutils literal notranslate"><span class="pre">acoes:</span> <span class="pre">null</span></code>, indicando que não existem novas ações disponíveis.</p>
 </section>
 </section>
+<section id="declarar-uma-acao-com-decorator">
+<h2>Declarar uma ação com decorator<a class="headerlink" href="#declarar-uma-acao-com-decorator" title="Link para este cabeçalho"></a></h2>
+<p>O decorator <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code> associa um método da aplicação consumidora a um estado e uma ação definidos no YAML.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">processar_transicao</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
+    <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
+        <span class="c1"># Executar as regras de negócio da aplicação.</span>
+        <span class="c1"># ...</span>
+
+        <span class="k">return</span> <span class="n">processar_transicao</span><span class="p">(</span>
+            <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+            <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+            <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+        <span class="p">)</span>
+</pre></div>
+</div>
+<p>O decorator registra a associação quando o módulo é importado. Na chamada do método, o argumento nomeado <code class="docutils literal notranslate"><span class="pre">estado</span></code> é obrigatório e deve corresponder ao estado declarado. Esse argumento é consumido pelo decorator e não é repassado ao método original.</p>
+<p>O decorator não executa automaticamente a transição. A aplicação chama <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> explicitamente dentro do método, no momento adequado às suas regras de negócio.</p>
+</section>
 <section id="inicializar-o-sdk">
 <h2>Inicializar o SDK<a class="headerlink" href="#inicializar-o-sdk" title="Link para este cabeçalho"></a></h2>
-<p>O SDK disponibiliza um runtime para gerenciar a inicialização e o acesso à instância compartilhada do motor de workflow.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">configure</span><span class="p">,</span> <span class="n">get_workflow</span>
+<p>A aplicação consumidora precisa apenas informar o caminho do arquivo YAML:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">configure</span>
 
 <span class="n">configure</span><span class="p">(</span><span class="s2">"workflow.yaml"</span><span class="p">)</span>
-
-<span class="n">workflow</span> <span class="o">=</span> <span class="n">get_workflow</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>A função <code class="docutils literal notranslate"><span class="pre">configure()</span></code> carrega e valida a configuração YAML antes de inicializar o workflow.</p>
-<p>A inicialização não gera efeitos adicionais quando realizada novamente com o mesmo caminho de configuração. Caso o runtime já esteja inicializado com outro caminho, uma exceção será lançada.</p>
+<p>Durante a inicialização, o SDK carrega e valida a configuração YAML e disponibiliza o motor. Não verifica nesse momento se os estados e as ações declarados nos decorators estão presentes no YAML. Também não exige importações manuais dos serviços que utilizam <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code>.</p>
 </section>
-<section id="validar-uma-acao">
-<h2>Validar uma ação<a class="headerlink" href="#validar-uma-acao" title="Link para este cabeçalho"></a></h2>
-<p>Com o workflow inicializado, a aplicação pode verificar se uma ação está disponível para o estado atual.</p>
-<p>Por exemplo, para enviar uma solicitação que está em rascunho para análise:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">execucao</span> <span class="o">=</span> <span class="n">workflow</span><span class="o">.</span><span class="n">validar</span><span class="p">(</span>
-    <span class="n">estado_atual</span><span class="o">=</span><span class="s2">"rascunho"</span><span class="p">,</span>
-    <span class="n">acao</span><span class="o">=</span><span class="s2">"enviar_para_analise"</span><span class="p">,</span>
+<section id="executar-uma-acao">
+<h2>Executar uma ação<a class="headerlink" href="#executar-uma-acao" title="Link para este cabeçalho"></a></h2>
+<p>Após inicializar o SDK, utilize o serviço da aplicação:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
+
+<span class="n">resultado</span> <span class="o">=</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="n">solicitacao</span><span class="o">=</span><span class="n">solicitacao</span><span class="p">,</span>
+    <span class="n">usuario</span><span class="o">=</span><span class="n">usuario</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>O método <code class="docutils literal notranslate"><span class="pre">validar()</span></code> verifica:</p>
-<ul class="simple">
-<li><p>Se o estado informado existe na configuração.</p></li>
-<li><p>Se a ação está disponível para o estado atual.</p></li>
-<li><p>Se a transição configurada respeita as regras de consistência do workflow.</p></li>
-</ul>
-<p>Se a validação for bem-sucedida, o método retorna uma instância de <code class="docutils literal notranslate"><span class="pre">ExecucaoValidada</span></code>, que contém os dados necessários para produzir o resultado da transição.</p>
-</section>
-<section id="produzir-o-resultado-da-execucao">
-<h2>Produzir o resultado da execução<a class="headerlink" href="#produzir-o-resultado-da-execucao" title="Link para este cabeçalho"></a></h2>
-<p>Após validar a ação, a aplicação consumidora deve executar sua própria regra de negócio.</p>
-<p>Quando a regra de negócio for concluída com sucesso, o resultado da transição pode ser produzido pelo SDK:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContextoExecucao</span>
-
-<span class="n">contexto</span> <span class="o">=</span> <span class="n">ContextoExecucao</span><span class="p">(</span>
+<p>O método executa as regras de negócio da aplicação e chama <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code>, que valida a ação e retorna o resultado.</p>
+<p>A função recebe o estado atual, a ação e o autor:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span>
+    <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
     <span class="n">autor</span><span class="o">=</span><span class="s2">"usuario_sistema"</span><span class="p">,</span>
-    <span class="n">dados</span><span class="o">=</span><span class="p">{</span>
-        <span class="s2">"origem"</span><span class="p">:</span> <span class="s2">"aplicacao_consumidora"</span><span class="p">,</span>
-    <span class="p">},</span>
 <span class="p">)</span>
-
-<span class="n">resultado</span> <span class="o">=</span> <span class="n">workflow</span><span class="o">.</span><span class="n">executar</span><span class="p">(</span><span class="n">execucao</span><span class="p">,</span> <span class="n">contexto</span><span class="p">)</span>
-
-<span class="k">if</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"sucesso"</span><span class="p">]:</span>
-    <span class="n">novo_estado</span> <span class="o">=</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"proximo_estado"</span><span class="p">]</span>
 </pre></div>
 </div>
-<p>O método <code class="docutils literal notranslate"><span class="pre">executar()</span></code> recebe os dados da transição previamente validados e o contexto da execução.</p>
-<p>O resultado é um dicionário Python com informações como:</p>
-<ul class="simple">
-<li><p>Estado anterior.</p></li>
-<li><p>Ação executada.</p></li>
-<li><p>Próximo estado.</p></li>
-<li><p>Indicador de terminalidade.</p></li>
-<li><p>Indicador de sucesso.</p></li>
-<li><p>Identificador da execução.</p></li>
-<li><p>Autor e contexto.</p></li>
-<li><p>Horários de início e término.</p></li>
-</ul>
+<p>O retorno é um dicionário. A aplicação pode utilizar <code class="docutils literal notranslate"><span class="pre">proximo_estado</span></code> para atualizar sua entidade:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"sucesso"</span><span class="p">]:</span>
+    <span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"proximo_estado"</span><span class="p">]</span>
+    <span class="n">solicitacao</span><span class="o">.</span><span class="n">save</span><span class="p">()</span>
+</pre></div>
+</div>
 <div class="admonition important">
 <p class="admonition-title">Importante</p>
-<p>O SDK não executa regras de negócio específicas da aplicação, não altera o estado persistido da entidade e não realiza operações de persistência.</p>
+<p>A persistência e o histórico permanecem sob responsabilidade da aplicação consumidora.</p>
 </div>
-<p>A aplicação consumidora é responsável por persistir o novo estado e o histórico do processo após a conclusão bem-sucedida da operação.</p>
 </section>
 <section id="encerrar-o-runtime">
 <h2>Encerrar o runtime<a class="headerlink" href="#encerrar-o-runtime" title="Link para este cabeçalho"></a></h2>
-<p>Quando necessário, a aplicação pode encerrar o runtime:</p>
+<p>Quando necessário:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">shutdown</span>
 
 <span class="n">shutdown</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>Após o encerramento, uma nova chamada a <code class="docutils literal notranslate"><span class="pre">get_workflow()</span></code> lançará <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> até que o runtime seja inicializado novamente.</p>
 </section>
 <section id="proximos-passos">
 <h2>Próximos passos<a class="headerlink" href="#proximos-passos" title="Link para este cabeçalho"></a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="configurando_workflow.html"><span class="doc std std-doc">Configuração de workflows</span></a></p></li>
-<li><p><a class="reference internal" href="integrando_aplicacao.html"><span class="doc std std-doc">Integração com a aplicação</span></a></p></li>
-<li><p><a class="reference internal" href="tratamento_excecoes.html"><span class="doc std std-doc">Tratamento de exceções</span></a></p></li>
-<li><p><a class="reference internal" href="api/index.html"><span class="doc std std-doc">Referência da API</span></a></p></li>
+<li><p><a class="reference internal" href="configurando_workflow.html"><span class="std std-doc">Configurando o workflow</span></a></p></li>
+<li><p><a class="reference internal" href="integrando_aplicacao.html"><span class="std std-doc">Integrando com a aplicação</span></a></p></li>
+<li><p><a class="reference internal" href="tratamento_excecoes.html"><span class="std std-doc">Tratamento de exceções</span></a></p></li>
+<li><p><a class="reference internal" href="api/index.html"><span class="std std-doc">Referência da API</span></a></p></li>
 </ul>
 </section>
 </section>

@@ -56,6 +56,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#principios-arquiteturais">2. Princípios arquiteturais</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#estrutura-de-diretorios">3. Estrutura de diretórios</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#organizacao-dos-modulos">3.1 Organização dos módulos</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#modulo-de-integracao">3.2 Módulo de integração</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#componentes-arquiteturais">4. Componentes arquiteturais</a><ul>
@@ -63,13 +64,19 @@
 <li class="toctree-l3"><a class="reference internal" href="#configuracao">4.2 Configuração</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#aplicacao">4.3 Aplicação</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dominio">4.4 Domínio</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#excecoes">4.5 Exceções</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#integracao-decorator-e-registro-de-acoes">4.5 Integração: decorator e registro de ações</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#registro-das-acoes">Registro das ações</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#excecoes">4.6 Exceções</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#fluxo-arquitetural">5. Fluxo arquitetural</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#inicializacao">5.1 Inicialização</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#validacao-e-resolucao-da-transicao">5.2 Validação e resolução da transição</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#operacoes-da-aplicacao-consumidora">5.3 Operações da aplicação consumidora</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#declaracao-e-registro-dos-metodos">5.2 Declaração e registro dos métodos</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#chamada-do-metodo-decorado">5.3 Chamada do método decorado</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#validacao-e-resolucao-da-transicao">5.4 Validação e resolução da transição</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#operacoes-da-aplicacao-consumidora">5.5 Operações da aplicação consumidora</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#responsabilidades-do-sdk-e-da-aplicacao-consumidora">6. Responsabilidades do SDK e da aplicação consumidora</a></li>
@@ -111,6 +118,7 @@
 <p>O SME Workflow SDK é uma biblioteca Python reutilizável, projetada para centralizar o controle de estados e transições de processos de negócio por meio de configurações declarativas em YAML.</p>
 <p>Seu principal objetivo é desacoplar as regras de fluxo operacional do código das aplicações consumidoras, permitindo que diferentes sistemas utilizem uma estrutura padronizada para validar ações e resolver transições.</p>
 <p>A arquitetura foi concebida para ser independente de domínio, framework e banco de dados, possibilitando sua utilização em aplicações monolíticas, microsserviços e APIs REST.</p>
+<p>O SDK é responsável por interpretar a configuração do workflow, validar as transições solicitadas e retornar o resultado da operação. A aplicação consumidora permanece responsável pelas regras de negócio, pela persistência e pelos efeitos decorrentes da transição.</p>
 </section>
 <section id="principios-arquiteturais">
 <h2>2. Princípios arquiteturais<a class="headerlink" href="#principios-arquiteturais" title="Link para este cabeçalho"></a></h2>
@@ -121,14 +129,18 @@
 <li><p><strong>Configuração declarativa:</strong> estados e transições são definidos externamente em arquivos YAML.</p></li>
 <li><p><strong>Reutilização:</strong> uma mesma implementação pode atender diferentes sistemas e domínios.</p></li>
 <li><p><strong>Testabilidade:</strong> as regras de transição podem ser validadas independentemente da aplicação consumidora.</p></li>
+<li><p><strong>Independência de framework:</strong> o SDK não exige o uso de um framework específico, como Django ou Flask.</p></li>
+<li><p><strong>Registro declarativo de ações:</strong> a aplicação pode associar métodos a estados e ações por meio do decorator <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code>, sem transferir ao SDK a responsabilidade de executar regras de negócio.</p></li>
+<li><p><strong>Validação no momento adequado:</strong> a configuração YAML é validada na inicialização, enquanto a validade de cada transição é verificada durante sua execução.</p></li>
 </ul>
 </section>
 <section id="estrutura-de-diretorios">
 <h2>3. Estrutura de diretórios<a class="headerlink" href="#estrutura-de-diretorios" title="Link para este cabeçalho"></a></h2>
-<p>O pacote <code class="docutils literal notranslate"><span class="pre">sme_workflow_sdk</span></code> está organizado em módulos que separam as responsabilidades de configuração, aplicação, domínio, exceções e gerenciamento do runtime.</p>
+<p>O pacote <code class="docutils literal notranslate"><span class="pre">sme_workflow_sdk</span></code> está organizado em módulos que separam as responsabilidades de configuração, aplicação, domínio, integração, exceções e gerenciamento do runtime.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>sme_workflow_sdk/
 │
 ├── __init__.py
+├── py.typed
 ├── runtime.py
 │
 ├── aplicacao/
@@ -151,11 +163,17 @@
 │   ├── resultado.py
 │   └── validacao.py
 │
+├── integracao/
+│   ├── __init__.py
+│   ├── decorators.py
+│   └── registro_acoes.py
+│
 └── excecoes/
     ├── __init__.py
     ├── base.py
     ├── configuracao.py
-    └── workflow.py
+    ├── workflow.py
+    └── integracao.py
 </pre></div>
 </div>
 <section id="organizacao-dos-modulos">
@@ -170,50 +188,102 @@
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">__init__.py</span></code></p></td>
 <td><p>Disponibilizar os principais componentes e funções públicas do SDK.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.py</span></code></p></td>
-<td><p>Gerenciar a inicialização, recuperação e encerramento do motor de workflow.</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">py.typed</span></code></p></td>
+<td><p>Indicar que o pacote disponibiliza informações de tipagem para ferramentas de análise estática.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">aplicacao/</span></code></p></td>
-<td><p>Concentrar o motor e os componentes responsáveis pela resolução das transições.</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.py</span></code></p></td>
+<td><p>Gerenciar a inicialização, recuperação, utilização e encerramento do runtime do workflow.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">configuracao/</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">aplicacao/</span></code></p></td>
+<td><p>Concentrar o motor e os componentes responsáveis pela validação e resolução das transições.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">configuracao/</span></code></p></td>
 <td><p>Realizar a leitura, configuração e validação dos arquivos YAML.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dominio/</span></code></p></td>
-<td><p>Reunir as entidades, o contexto, os resultados e as regras do domínio.</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dominio/</span></code></p></td>
+<td><p>Reunir as estruturas, o contexto, os resultados e os elementos de domínio utilizados pelo SDK.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">integracao/</span></code></p></td>
+<td><p>Disponibilizar o decorator <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code> e o registro centralizado das ações declaradas pela aplicação.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">excecoes/</span></code></p></td>
-<td><p>Organizar as exceções específicas do SDK.</p></td>
+<td><p>Organizar as exceções específicas do SDK, incluindo erros de configuração, workflow e integração.</p></td>
 </tr>
 </tbody>
 </table>
 <p>Essa organização mantém as responsabilidades separadas e facilita a manutenção, a evolução e a reutilização do SDK.</p>
 </section>
+<section id="modulo-de-integracao">
+<h3>3.2 Módulo de integração<a class="headerlink" href="#modulo-de-integracao" title="Link para este cabeçalho"></a></h3>
+<p>O pacote <code class="docutils literal notranslate"><span class="pre">integracao</span></code> concentra os mecanismos que permitem à aplicação consumidora declarar métodos associados aos estados e às ações do workflow.</p>
+<p>Seus componentes são:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Arquivo</p></th>
+<th class="head"><p>Responsabilidade</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">decorators.py</span></code></p></td>
+<td><p>Disponibilizar o decorator <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code>, utilizado para declarar o estado e a ação associados a um método.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">registro_acoes.py</span></code></p></td>
+<td><p>Manter o registro centralizado das associações entre estado, ação e método declarado.</p></td>
+</tr>
+</tbody>
+</table>
+<p>O registro é realizado quando o módulo que contém o método decorado é importado pelo Python. Portanto, a aplicação consumidora deve garantir que os módulos que declaram ações sejam importados antes de chamar esses métodos.</p>
+<p>O registro dos decorators é independente do ciclo de inicialização do runtime. O SDK não realiza descoberta automática de módulos da aplicação e não exige que os métodos registrados sejam validados contra o YAML durante <code class="docutils literal notranslate"><span class="pre">configure()</span></code>.</p>
+</section>
 </section>
 <section id="componentes-arquiteturais">
 <h2>4. Componentes arquiteturais<a class="headerlink" href="#componentes-arquiteturais" title="Link para este cabeçalho"></a></h2>
-<p>A estrutura do SDK está organizada em módulos que separam configuração, aplicação, domínio, exceções e gerenciamento do runtime.</p>
+<p>A estrutura do SDK está organizada em módulos que separam configuração, aplicação, domínio, integração, exceções e gerenciamento do runtime.</p>
 <section id="runtime">
 <h3>4.1 Runtime<a class="headerlink" href="#runtime" title="Link para este cabeçalho"></a></h3>
-<p>O módulo <code class="docutils literal notranslate"><span class="pre">runtime</span></code> gerencia o ciclo de vida da instância do motor de workflow.</p>
+<p>O módulo <code class="docutils literal notranslate"><span class="pre">runtime</span></code> gerencia o ciclo de vida da instância compartilhada do motor de workflow e oferece o ponto de entrada para as aplicações consumidoras.</p>
 <p>Suas principais responsabilidades são:</p>
 <ul class="simple">
 <li><p>Inicializar o SDK a partir de um arquivo YAML.</p></li>
-<li><p>Recuperar a instância configurada do motor.</p></li>
+<li><p>Disponibilizar a instância configurada do motor.</p></li>
+<li><p>Encaminhar solicitações de processamento de transições.</p></li>
 <li><p>Encerrar o runtime quando necessário.</p></li>
 </ul>
-<p>As funções disponibilizadas são:</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">configure()</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">get_workflow()</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">shutdown()</span></code></p></li>
-</ul>
-<p>O runtime funciona como ponto de entrada para as aplicações consumidoras que utilizam a instância compartilhada do motor.</p>
+<p>As principais funções disponibilizadas são:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Função</p></th>
+<th class="head"><p>Responsabilidade</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">configure()</span></code></p></td>
+<td><p>Carregar e validar a configuração YAML e inicializar o motor.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_workflow()</span></code></p></td>
+<td><p>Recuperar a instância configurada do motor.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code></p></td>
+<td><p>Encaminhar ao motor a solicitação de transição e retornar o resultado em formato de dicionário.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shutdown()</span></code></p></td>
+<td><p>Encerrar o runtime e liberar a instância compartilhada.</p></td>
+</tr>
+</tbody>
+</table>
+<p>A inicialização é realizada informando o caminho do arquivo YAML:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">configure</span>
+
+<span class="n">configure</span><span class="p">(</span><span class="s2">"workflow.yaml"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Durante esse processo, o SDK carrega o arquivo e valida sua estrutura e consistência. A instância do motor somente fica disponível após a conclusão dessas etapas.</p>
+<p>A inicialização <strong>não valida as declarações realizadas com <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code></strong>. Também não exige que a aplicação informe diretórios, pacotes ou módulos para descoberta de métodos decorados.</p>
 </section>
 <section id="configuracao">
 <h3>4.2 Configuração<a class="headerlink" href="#configuracao" title="Link para este cabeçalho"></a></h3>
 <p>O pacote <code class="docutils literal notranslate"><span class="pre">configuracao</span></code> é responsável por carregar e validar a configuração declarativa do workflow.</p>
-<p>É composto pelas seguintes classes:</p>
+<p>É composto pelos seguintes componentes:</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Classe</p></th>
@@ -232,7 +302,8 @@
 </tr>
 </tbody>
 </table>
-<p>A configuração define os estados disponíveis, as ações permitidas e os respectivos estados de destino.</p>
+<p>A configuração define os estados disponíveis, as ações permitidas e os respectivos destinos ou decisões associados às transições.</p>
+<p>A validação realizada durante a inicialização verifica o próprio documento YAML. Ela não percorre o registro de decorators nem verifica se todas as declarações feitas pela aplicação estão presentes no arquivo.</p>
 </section>
 <section id="aplicacao">
 <h3>4.3 Aplicação<a class="headerlink" href="#aplicacao" title="Link para este cabeçalho"></a></h3>
@@ -246,7 +317,7 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MotorWorkflow</span></code></p></td>
-<td><p>Coordenar a validação e a execução das transições.</p></td>
+<td><p>Coordenar a validação e o processamento das transições solicitadas.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DecisaoResolver</span></code></p></td>
 <td><p>Resolver a decisão configurada para uma ação.</p></td>
@@ -256,7 +327,23 @@
 </tr>
 </tbody>
 </table>
-<p>Essa camada utiliza as informações carregadas e validadas na configuração para determinar o resultado de uma operação.</p>
+<p>O motor utiliza a configuração carregada e validada para verificar cada solicitação de transição, identificar o próximo estado e determinar se o estado resultante é terminal.</p>
+<p>A operação de processamento recebe o estado atual, a ação e o autor da operação. O resultado é retornado como um dicionário, permitindo que a aplicação consumidora utilize as informações sem precisar manipular diretamente as estruturas internas do motor.</p>
+<p>Exemplo de utilização pela aplicação:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">processar_transicao</span>
+
+<span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="s2">"pendente"</span><span class="p">,</span>
+    <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+    <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="k">if</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"sucesso"</span><span class="p">]:</span>
+    <span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"proximo_estado"</span><span class="p">]</span>
+    <span class="n">solicitacao</span><span class="o">.</span><span class="n">save</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>O exemplo representa a utilização do resultado pela aplicação. A persistência da entidade continua sendo responsabilidade do sistema consumidor.</p>
 </section>
 <section id="dominio">
 <h3>4.4 Domínio<a class="headerlink" href="#dominio" title="Link para este cabeçalho"></a></h3>
@@ -270,10 +357,10 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ContextoExecucao</span></code></p></td>
-<td><p>Representar informações complementares da execução.</p></td>
+<td><p>Representar informações complementares utilizadas durante o processamento.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ExecucaoValidada</span></code></p></td>
-<td><p>Representar uma transição que passou pela validação.</p></td>
+<td><p>Representar os dados de uma transição após a validação necessária.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ResultadoWorkflow</span></code></p></td>
 <td><p>Representar o resultado produzido pelo motor.</p></td>
@@ -286,11 +373,83 @@
 </tr>
 </tbody>
 </table>
+<p>Essas estruturas permitem que o processamento seja realizado sem acoplamento a modelos ou entidades da aplicação consumidora.</p>
+</section>
+<section id="integracao-decorator-e-registro-de-acoes">
+<h3>4.5 Integração: decorator e registro de ações<a class="headerlink" href="#integracao-decorator-e-registro-de-acoes" title="Link para este cabeçalho"></a></h3>
+<p>O pacote <code class="docutils literal notranslate"><span class="pre">integracao</span></code> disponibiliza o decorator <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code> e o registro centralizado utilizado para associar métodos a estados e ações.</p>
+<p>O decorator é declarado com os parâmetros <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">acao</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
+
+    <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"pendente"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
+        <span class="c1"># Regras de negócio da aplicação</span>
+        <span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
+            <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+            <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+            <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"sucesso"</span><span class="p">]:</span>
+            <span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"proximo_estado"</span><span class="p">]</span>
+            <span class="n">solicitacao</span><span class="o">.</span><span class="n">save</span><span class="p">()</span>
+
+        <span class="k">return</span> <span class="n">resultado</span>
+</pre></div>
+</div>
+<p>O decorator possui as seguintes responsabilidades:</p>
+<ul class="simple">
+<li><p>Declarar o estado e a ação associados ao método.</p></li>
+<li><p>Registrar a associação no registro centralizado do SDK.</p></li>
+<li><p>Verificar, no momento da chamada do método, se o estado recebido corresponde ao estado declarado.</p></li>
+<li><p>Encaminhar a chamada ao método original quando a verificação do estado for satisfeita.</p></li>
+</ul>
+<p>O argumento <code class="docutils literal notranslate"><span class="pre">estado</span></code> é recebido pelo wrapper do decorator para realizar essa verificação e não é repassado ao método original. Por isso, o método decorado não deve declarar <code class="docutils literal notranslate"><span class="pre">estado</span></code> em sua assinatura.</p>
+<p>A chamada do método deve informar o estado por argumento nomeado:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="n">solicitacao</span><span class="o">=</span><span class="n">solicitacao</span><span class="p">,</span>
+    <span class="n">usuario</span><span class="o">=</span><span class="n">usuario</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>O decorator não executa as regras de negócio do método, não realiza a transição no motor e não substitui a validação de transição feita por <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code>.</p>
+<section id="registro-das-acoes">
+<h4>Registro das ações<a class="headerlink" href="#registro-das-acoes" title="Link para este cabeçalho"></a></h4>
+<p>O registro centralizado mantém as associações entre o par <code class="docutils literal notranslate"><span class="pre">(estado,</span> <span class="pre">acao)</span></code> e o método declarado.</p>
+<p>A mesma ação pode ser registrada para estados diferentes. Entretanto, uma associação já registrada para o mesmo par <code class="docutils literal notranslate"><span class="pre">(estado,</span> <span class="pre">acao)</span></code> não deve ser sobrescrita por outro método.</p>
+<p>O registro ocorre durante a importação do módulo que contém a declaração do decorator. Isso significa que o Python precisa importar o módulo para executar o decorator e efetuar o registro.</p>
+<p>O registro não é utilizado para validar declarações durante a inicialização do runtime. Assim, a ausência de uma declaração no YAML não impede, por si só, que <code class="docutils literal notranslate"><span class="pre">configure()</span></code> inicialize o motor. A validade da transição solicitada será verificada pelo motor quando <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> for executado.</p>
+</section>
 </section>
 <section id="excecoes">
-<h3>4.5 Exceções<a class="headerlink" href="#excecoes" title="Link para este cabeçalho"></a></h3>
-<p>O pacote <code class="docutils literal notranslate"><span class="pre">excecoes</span></code> organiza as exceções específicas do SDK, permitindo identificar falhas relacionadas à configuração e às operações do workflow.</p>
+<h3>4.6 Exceções<a class="headerlink" href="#excecoes" title="Link para este cabeçalho"></a></h3>
+<p>O pacote <code class="docutils literal notranslate"><span class="pre">excecoes</span></code> organiza as exceções específicas do SDK, permitindo identificar falhas relacionadas à configuração, às operações do workflow e à integração.</p>
 <p>A separação das exceções facilita o tratamento dos erros pelas aplicações consumidoras.</p>
+<p>As exceções estão distribuídas em módulos conforme sua responsabilidade:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Módulo</p></th>
+<th class="head"><p>Responsabilidade</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">base.py</span></code></p></td>
+<td><p>Definir a exceção-base do SDK.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">configuracao.py</span></code></p></td>
+<td><p>Agrupar exceções relacionadas à leitura e validação da configuração.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">workflow.py</span></code></p></td>
+<td><p>Agrupar exceções relacionadas aos estados, ações e processamento do workflow.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">integracao.py</span></code></p></td>
+<td><p>Agrupar exceções relacionadas à declaração e à integração dos métodos com o SDK.</p></td>
+</tr>
+</tbody>
+</table>
 </section>
 </section>
 <section id="fluxo-arquitetural">
@@ -300,46 +459,110 @@
 <h3>5.1 Inicialização<a class="headerlink" href="#inicializacao" title="Link para este cabeçalho"></a></h3>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Aplicação consumidora
         |
+        | configure("workflow.yaml")
         v
-     Runtime
+      Runtime
         |
         v
-   LeitorWorkflow
+  ConfiguradorWorkflow
         |
-        v
-  ValidadorWorkflow
-        |
-        v
-   MotorWorkflow
+        +------------------+
+        |                  |
+        v                  v
+   LeitorWorkflow    ValidadorWorkflow
+        |                  |
+        +--------+---------+
+                 |
+                 v
+           MotorWorkflow
+                 |
+                 v
+       Runtime inicializado
 </pre></div>
 </div>
-<p>O runtime coordena a inicialização, enquanto os componentes de configuração realizam a leitura e a validação do arquivo YAML.</p>
+<p>O runtime coordena a inicialização. O configurador realiza a leitura e a validação do YAML e, após a conclusão dessas etapas, o motor é criado e disponibilizado.</p>
+<p>A inicialização não percorre os módulos da aplicação, não importa serviços automaticamente e não valida as declarações realizadas com <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code>.</p>
 </section>
-<section id="validacao-e-resolucao-da-transicao">
-<h3>5.2 Validação e resolução da transição<a class="headerlink" href="#validacao-e-resolucao-da-transicao" title="Link para este cabeçalho"></a></h3>
+<section id="declaracao-e-registro-dos-metodos">
+<h3>5.2 Declaração e registro dos métodos<a class="headerlink" href="#declaracao-e-registro-dos-metodos" title="Link para este cabeçalho"></a></h3>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Aplicação consumidora
         |
-        | Estado atual + ação
+        v
+Importação do módulo
+        |
+        v
+Método decorado com @workflow
+        |
+        v
+Decorator
+        |
+        +-------------------------+
+        |                         |
+        v                         v
+Declara estado e ação      Registro de ações
+        |
+        v
+Método disponível
+</pre></div>
+</div>
+<p>Quando a aplicação importa um módulo que contém um método decorado, o decorator é executado e registra a associação entre estado, ação e método.</p>
+<p>Esse fluxo é independente da inicialização do runtime. O SDK não realiza a descoberta automática desses módulos.</p>
+</section>
+<section id="chamada-do-metodo-decorado">
+<h3>5.3 Chamada do método decorado<a class="headerlink" href="#chamada-do-metodo-decorado" title="Link para este cabeçalho"></a></h3>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Aplicação consumidora
+        |
+        | Chamada com estado
+        v
+     Decorator
+        |
+        v
+Verificação do estado informado
+        |
+        +--------------------------+
+        |                          |
+        v                          v
+Estado compatível           Estado incompatível
+        |                          |
+        v                          v
+Método original          Exceção de integração
+</pre></div>
+</div>
+<p>Na chamada do método, o decorator compara o estado informado com o estado declarado. Se forem compatíveis, a execução é encaminhada ao método original. Caso contrário, é lançada a exceção correspondente.</p>
+<p>Essa verificação não substitui a validação da transição pelo motor.</p>
+</section>
+<section id="validacao-e-resolucao-da-transicao">
+<h3>5.4 Validação e resolução da transição<a class="headerlink" href="#validacao-e-resolucao-da-transicao" title="Link para este cabeçalho"></a></h3>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Aplicação consumidora
+        |
+        | Estado atual + ação + autor
+        v
+ processar_transicao()
+        |
         v
    MotorWorkflow
+        |
+        v
+ Validação da transição
         |
         v
   DecisaoResolver
         |
         v
-  TransicaoResolver
+ TransicaoResolver
         |
         v
-  ResultadoWorkflow
+ ResultadoWorkflow
         |
         v
 Aplicação consumidora
 </pre></div>
 </div>
-<p>A aplicação informa o estado atual e a ação solicitada. O motor valida a operação, resolve a transição configurada e produz o resultado para a aplicação consumidora.</p>
+<p>A aplicação informa o estado atual, a ação solicitada e o autor. O motor verifica se o estado e a ação são válidos conforme o YAML, resolve a transição configurada e retorna o resultado para a aplicação consumidora.</p>
+<p>A validação é realizada no momento da execução da transição, não durante a inicialização do runtime.</p>
 </section>
 <section id="operacoes-da-aplicacao-consumidora">
-<h3>5.3 Operações da aplicação consumidora<a class="headerlink" href="#operacoes-da-aplicacao-consumidora" title="Link para este cabeçalho"></a></h3>
+<h3>5.5 Operações da aplicação consumidora<a class="headerlink" href="#operacoes-da-aplicacao-consumidora" title="Link para este cabeçalho"></a></h3>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>      Aplicação consumidora
                 |
                 v
@@ -371,15 +594,31 @@ Aplicação consumidora
 <td class="text-center"><p>Sim</p></td>
 <td class="text-center"><p>Não</p></td>
 </tr>
-<tr class="row-odd"><td><p>Validar estrutura do workflow</p></td>
+<tr class="row-odd"><td><p>Validar estrutura e consistência do YAML</p></td>
 <td class="text-center"><p>Sim</p></td>
 <td class="text-center"><p>Não</p></td>
 </tr>
-<tr class="row-even"><td><p>Controlar estados e transições</p></td>
+<tr class="row-even"><td><p>Disponibilizar o motor de workflow</p></td>
 <td class="text-center"><p>Sim</p></td>
 <td class="text-center"><p>Não</p></td>
 </tr>
-<tr class="row-odd"><td><p>Validar ações disponíveis</p></td>
+<tr class="row-odd"><td><p>Declarar associações entre métodos, estados e ações por decorator</p></td>
+<td class="text-center"><p>Sim, por meio da integração</p></td>
+<td class="text-center"><p>Utiliza o decorator</p></td>
+</tr>
+<tr class="row-even"><td><p>Registrar associações declaradas pelos decorators</p></td>
+<td class="text-center"><p>Sim</p></td>
+<td class="text-center"><p>Importa os módulos que contêm as declarações</p></td>
+</tr>
+<tr class="row-odd"><td><p>Descobrir e importar automaticamente módulos da aplicação</p></td>
+<td class="text-center"><p>Não</p></td>
+<td class="text-center"><p>Sim, quando necessário</p></td>
+</tr>
+<tr class="row-even"><td><p>Validar o estado recebido na chamada do método decorado</p></td>
+<td class="text-center"><p>Sim, pelo decorator</p></td>
+<td class="text-center"><p>Informa o estado na chamada</p></td>
+</tr>
+<tr class="row-odd"><td><p>Validar a transição solicitada conforme o YAML</p></td>
 <td class="text-center"><p>Sim</p></td>
 <td class="text-center"><p>Não</p></td>
 </tr>
@@ -429,6 +668,7 @@ Aplicação consumidora
 <li><p>Interface gráfica para desenho de workflows.</p></li>
 <li><p>Persistência de entidades da aplicação consumidora.</p></li>
 <li><p>Execução de regras de negócio específicas do domínio.</p></li>
+<li><p>Descoberta e importação automática de módulos da aplicação consumidora.</p></li>
 </ul>
 <p>Essas funcionalidades podem ser implementadas pelas aplicações consumidoras ou por componentes externos, conforme as necessidades de cada sistema.</p>
 </section>

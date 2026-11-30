@@ -90,7 +90,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingProxyType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.dominio.contexto</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContextoExecucao</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.dominio.validacao</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">validar_booleano</span><span class="p">,</span>
     <span class="n">validar_identificador</span><span class="p">,</span>
@@ -128,9 +127,6 @@
 <span class="sd">        inicio: Data e hora de início da execução.</span>
 <span class="sd">        fim: Data e hora de término da execução.</span>
 <span class="sd">        autor: Identificação do autor responsável pela execução.</span>
-<span class="sd">        contexto: Contexto associado à execução, representado por</span>
-<span class="sd">            uma instância de :class:`ContextoExecucao</span>
-<span class="sd">            &lt;sme_workflow_sdk.dominio.contexto.ContextoExecucao&gt;`.</span>
 <span class="sd">    """</span>
 
     <span class="n">identificador</span><span class="p">:</span> <span class="nb">str</span>
@@ -143,7 +139,6 @@
     <span class="n">inicio</span><span class="p">:</span> <span class="n">datetime</span>
     <span class="n">fim</span><span class="p">:</span> <span class="n">datetime</span>
     <span class="n">autor</span><span class="p">:</span> <span class="nb">str</span>
-    <span class="n">contexto</span><span class="p">:</span> <span class="n">ContextoExecucao</span>
 
 <div class="viewcode-block" id="ResultadoWorkflow.__post_init__">
 <a class="viewcode-back" href="../../../api/dominio.html#sme_workflow_sdk.dominio.resultado.ResultadoWorkflow.__post_init__">[documentos]</a>
@@ -185,9 +180,6 @@
         <span class="n">validar_booleano</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sucesso</span><span class="p">,</span> <span class="s2">"ResultadoWorkflow.sucesso"</span><span class="p">)</span>
         <span class="n">validar_tipo</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">inicio</span><span class="p">,</span> <span class="n">datetime</span><span class="p">,</span> <span class="s2">"ResultadoWorkflow.inicio"</span><span class="p">)</span>
         <span class="n">validar_tipo</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fim</span><span class="p">,</span> <span class="n">datetime</span><span class="p">,</span> <span class="s2">"ResultadoWorkflow.fim"</span><span class="p">)</span>
-        <span class="n">validar_tipo</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">contexto</span><span class="p">,</span> <span class="n">ContextoExecucao</span><span class="p">,</span> <span class="s2">"ResultadoWorkflow.contexto"</span>
-        <span class="p">)</span>
         <span class="n">validar_string_nao_vazia</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">mensagem</span><span class="p">,</span>
             <span class="s2">"ResultadoWorkflow.mensagem"</span><span class="p">,</span>

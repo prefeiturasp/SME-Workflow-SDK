@@ -55,6 +55,7 @@
 <li class="toctree-l2"><a class="reference internal" href="runtime.html">Runtime</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuracao.html">Configuração</a></li>
 <li class="toctree-l2"><a class="reference internal" href="aplicacao.html">Camada de Aplicação</a></li>
+<li class="toctree-l2"><a class="reference internal" href="integracao.html">Integração</a></li>
 <li class="toctree-l2"><a class="reference internal" href="dominio.html">Domínio</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Exceções</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#module-sme_workflow_sdk.excecoes.base">Exceções base</a><ul>
@@ -73,6 +74,12 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#module-sme_workflow_sdk.excecoes.workflow">Exceções de workflow</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.excecoes.workflow.TransicaoInvalidaError"><code class="docutils literal notranslate"><span class="pre">TransicaoInvalidaError</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#module-sme_workflow_sdk.excecoes.integracao">Exceções de integração</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.excecoes.integracao.AcaoDuplicadaError"><code class="docutils literal notranslate"><span class="pre">AcaoDuplicadaError</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.excecoes.integracao.DeclaracaoWorkflowInvalidaError"><code class="docutils literal notranslate"><span class="pre">DeclaracaoWorkflowInvalidaError</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.excecoes.integracao.EstadoWorkflowIncompativelError"><code class="docutils literal notranslate"><span class="pre">EstadoWorkflowIncompativelError</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -183,6 +190,31 @@ e resolução das transições do workflow.</p>
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.excecoes.workflow.</span></span><span class="sig-name descname"><span class="pre">TransicaoInvalidaError</span></span><a class="reference internal" href="../_modules/sme_workflow_sdk/excecoes/workflow.html#TransicaoInvalidaError"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.excecoes.workflow.TransicaoInvalidaError" title="Link para esta definição"></a></dt>
 <dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#Exception" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Exception</span></code></a></p>
 <p>Indica uma falha na resolução de uma transição do workflow.</p>
+</dd></dl>
+
+</section>
+<section id="module-sme_workflow_sdk.excecoes.integracao">
+<span id="excecoes-de-integracao"></span><h2>Exceções de integração<a class="headerlink" href="#module-sme_workflow_sdk.excecoes.integracao" title="Link para este cabeçalho"></a></h2>
+<p>Exceções relacionadas à integração declarativa do workflow.</p>
+<dl class="py exception">
+<dt class="sig sig-object py" id="sme_workflow_sdk.excecoes.integracao.AcaoDuplicadaError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.excecoes.integracao.</span></span><span class="sig-name descname"><span class="pre">AcaoDuplicadaError</span></span><a class="reference internal" href="../_modules/sme_workflow_sdk/excecoes/integracao.html#AcaoDuplicadaError"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.excecoes.integracao.AcaoDuplicadaError" title="Link para esta definição"></a></dt>
+<dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#Exception" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Exception</span></code></a></p>
+<p>Indica que uma combinação de estado e ação já foi registrada.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="sme_workflow_sdk.excecoes.integracao.DeclaracaoWorkflowInvalidaError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.excecoes.integracao.</span></span><span class="sig-name descname"><span class="pre">DeclaracaoWorkflowInvalidaError</span></span><a class="reference internal" href="../_modules/sme_workflow_sdk/excecoes/integracao.html#DeclaracaoWorkflowInvalidaError"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.excecoes.integracao.DeclaracaoWorkflowInvalidaError" title="Link para esta definição"></a></dt>
+<dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
+<p>Indica que os parâmetros declarados no decorator são inválidos.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="sme_workflow_sdk.excecoes.integracao.EstadoWorkflowIncompativelError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.excecoes.integracao.</span></span><span class="sig-name descname"><span class="pre">EstadoWorkflowIncompativelError</span></span><a class="reference internal" href="../_modules/sme_workflow_sdk/excecoes/integracao.html#EstadoWorkflowIncompativelError"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.excecoes.integracao.EstadoWorkflowIncompativelError" title="Link para esta definição"></a></dt>
+<dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
+<p>Indica que o estado recebido difere do estado declarado na ação.</p>
 </dd></dl>
 
 </section>

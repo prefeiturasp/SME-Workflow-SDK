@@ -89,7 +89,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.dominio.entidades</span><span class="w"> </span><span class="kn">import</span> <span class="n">Acao</span><span class="p">,</span> <span class="n">Estado</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.dominio.execucao_validada</span><span class="w"> </span><span class="kn">import</span> <span class="n">ExecucaoValidada</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.dominio.resultado</span><span class="w"> </span><span class="kn">import</span> <span class="n">ResultadoWorkflow</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.excecoes.workflow</span><span class="w"> </span><span class="kn">import</span> <span class="n">TransicaoInvalidaError</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -130,7 +129,11 @@
 <span class="sd">        &gt;&gt;&gt; configuracao = configurador.carregar("workflow.yaml")</span>
 <span class="sd">        &gt;&gt;&gt; configurador.validar(configuracao)</span>
 <span class="sd">        &gt;&gt;&gt; motor = MotorWorkflow(configuracao)</span>
-<span class="sd">        &gt;&gt;&gt; execucao = motor.validar("pendente", "aprovar")</span>
+<span class="sd">        &gt;&gt;&gt; resultado = motor.processar_transicao(</span>
+<span class="sd">        ...     estado="pendente",</span>
+<span class="sd">        ...     acao="aprovar",</span>
+<span class="sd">        ...     autor="usuario_sistema",</span>
+<span class="sd">        ... )</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">configuracao</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -262,113 +265,101 @@
             <span class="k">raise</span></div>
 
 
-<div class="viewcode-block" id="MotorWorkflow.executar">
-<a class="viewcode-back" href="../../../api/aplicacao.html#sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.executar">[documentos]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">executar</span><span class="p">(</span>
+<div class="viewcode-block" id="MotorWorkflow.processar_transicao">
+<a class="viewcode-back" href="../../../api/aplicacao.html#sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.processar_transicao">[documentos]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">processar_transicao</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">dados_transicao</span><span class="p">:</span> <span class="n">ExecucaoValidada</span><span class="p">,</span>
-        <span class="n">contexto</span><span class="p">:</span> <span class="n">ContextoExecucao</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">autor</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""Produz o resultado de uma execução do workflow.</span>
+<span class="w">        </span><span class="sd">"""Valida e processa uma transição do workflow.</span>
 
-<span class="sd">        Recebe os dados previamente validados e o contexto da execução para</span>
-<span class="sd">        montar o resultado da transição, incluindo os estados envolvidos, a</span>
-<span class="sd">        ação, os horários, o autor e os dados de contexto.</span>
+<span class="sd">        Recebe o estado atual, a ação solicitada e a identificação do autor.</span>
+<span class="sd">        Valida a disponibilidade da ação e a consistência da transição e,</span>
+<span class="sd">        quando todas as validações são concluídas, produz o resultado</span>
+<span class="sd">        estruturado da operação.</span>
 
-<span class="sd">        Deve ser chamado após a aplicação consumidora executar com sucesso as</span>
-<span class="sd">        regras de negócio associadas à ação.</span>
+<span class="sd">        O identificador da execução e o contexto são criados internamente</span>
+<span class="sd">        pelo motor. A aplicação consumidora não precisa criar ou fornecer</span>
+<span class="sd">        instâncias de :class:`ExecucaoValidada` ou</span>
+<span class="sd">        :class:`ContextoExecucao`.</span>
 
 <span class="sd">        Este método não executa regras de negócio, não altera o estado</span>
 <span class="sd">        persistido da entidade e não realiza operações de persistência.</span>
-
-<span class="sd">        Se ocorrer uma :class:`TransicaoInvalidaError</span>
-<span class="sd">        &lt;sme_workflow_sdk.excecoes.workflow.TransicaoInvalidaError&gt;` durante a</span>
-<span class="sd">        resolução da transição, o método captura a exceção e retorna um</span>
-<span class="sd">        resultado indicando que a execução não foi bem-sucedida.</span>
+<span class="sd">        A aplicação consumidora é responsável por utilizar o próximo estado</span>
+<span class="sd">        retornado e atualizar sua entidade.</span>
 
 <span class="sd">        Args:</span>
-<span class="sd">            dados_transicao (ExecucaoValidada): Dados da transição</span>
-<span class="sd">                previamente validados  método validar().</span>
-<span class="sd">            contexto (ContextoExecucao): Contexto da execução, incluindo</span>
-<span class="sd">                identificador, autor e dados adicionais.</span>
+<span class="sd">            estado (str): Nome do estado atual do workflow..</span>
+<span class="sd">            acao (str): Nome da ação solicitada para o estado informado.</span>
+<span class="sd">            autor (str): Identificação textual do autor responsável pela</span>
+<span class="sd">                operação.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            dict[str, Any]: Dicionário contendo os dados do resultado da</span>
 <span class="sd">            execução, incluindo identificador, estado anterior, ação,</span>
 <span class="sd">            próximo estado, terminalidade, indicador de sucesso, mensagem,</span>
-<span class="sd">            horários, autor e contexto.</span>
+<span class="sd">            horários e  autor.</span>
 
 <span class="sd">            Os valores de data e hora permanecem como objetos datetime,</span>
 <span class="sd">            conforme o comportamento de :meth:`ResultadoWorkflow.para_dict()</span>
 <span class="sd">            &lt;sme_workflow_sdk.dominio.resultado.ResultadoWorkflow.para_dict&gt;`</span>
 
+<span class="sd">        Raises:</span>
+<span class="sd">            EstadoInvalidoError: Se o estado não estiver configurado.</span>
+<span class="sd">            AcaoInvalidaError: Se a ação não estiver disponível para o estado.</span>
+<span class="sd">            TransicaoInvalidaError: Se a transição configurada não respeitar</span>
+<span class="sd">                as regras de consistência do workflow.</span>
+<span class="sd">            ValidacaoDominioError: Se o autor ou os dados internos do</span>
+<span class="sd">                resultado não atenderem às regras de validação do domínio.</span>
+
 <span class="sd">        Examples:</span>
-<span class="sd">            &gt;&gt;&gt; execucao = motor.validar("pendente", "aprovar")</span>
-<span class="sd">            &gt;&gt;&gt; resultado = motor.executar(execucao, contexto)</span>
+<span class="sd">            &gt;&gt;&gt; resultado = motor.processar_transicao(</span>
+<span class="sd">            ...     estado="pendente",</span>
+<span class="sd">            ...     acao="aprovar",</span>
+<span class="sd">            ...     autor="usuario_sistema",</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; resultado["proximo_estado"]</span>
+<span class="sd">            'aprovado'</span>
 <span class="sd">            &gt;&gt;&gt; resultado["sucesso"]</span>
 <span class="sd">            True</span>
 <span class="sd">        """</span>
+        <span class="n">contexto</span> <span class="o">=</span> <span class="n">ContextoExecucao</span><span class="p">(</span><span class="n">autor</span><span class="o">=</span><span class="n">autor</span><span class="p">)</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-            <span class="s2">"Iniciando execução do workflow. Identificador: </span><span class="si">%s</span><span class="s2"> | "</span>
-            <span class="s2">"Estado atual: </span><span class="si">%s</span><span class="s2"> | Ação: </span><span class="si">%s</span><span class="s2"> | Autor: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+            <span class="s2">"Iniciando processamento da transição. Identificador: </span><span class="si">%s</span><span class="s2"> | Estado "</span>
+            <span class="s2">"atual: </span><span class="si">%s</span><span class="s2"> | Ação: </span><span class="si">%s</span><span class="s2"> | Autor: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
             <span class="n">contexto</span><span class="o">.</span><span class="n">identificador</span><span class="p">,</span>
-            <span class="n">dados_transicao</span><span class="o">.</span><span class="n">estado_atual</span><span class="p">,</span>
-            <span class="n">dados_transicao</span><span class="o">.</span><span class="n">acao</span><span class="o">.</span><span class="n">nome</span><span class="p">,</span>
+            <span class="n">estado</span><span class="p">,</span>
+            <span class="n">acao</span><span class="p">,</span>
             <span class="n">contexto</span><span class="o">.</span><span class="n">autor</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">execucao</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_transicao_resolver</span><span class="o">.</span><span class="n">resolver</span><span class="p">(</span><span class="n">dados_transicao</span><span class="p">)</span>
-            <span class="n">sucesso</span> <span class="o">=</span> <span class="kc">True</span>
-            <span class="n">mensagem</span> <span class="o">=</span> <span class="s2">"Transição executada com sucesso!"</span>
-            <span class="n">acao</span> <span class="o">=</span> <span class="n">execucao</span><span class="o">.</span><span class="n">acao</span>
-            <span class="n">resultado</span> <span class="o">=</span> <span class="n">ResultadoWorkflow</span><span class="p">(</span>
-                <span class="n">identificador</span><span class="o">=</span><span class="n">contexto</span><span class="o">.</span><span class="n">identificador</span><span class="p">,</span>
-                <span class="n">estado_anterior</span><span class="o">=</span><span class="n">execucao</span><span class="o">.</span><span class="n">estado_atual</span><span class="p">,</span>
-                <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="o">.</span><span class="n">nome</span><span class="p">,</span>
-                <span class="n">proximo_estado</span><span class="o">=</span><span class="n">acao</span><span class="o">.</span><span class="n">proximo_estado</span><span class="p">,</span>
-                <span class="n">terminal</span><span class="o">=</span><span class="n">acao</span><span class="o">.</span><span class="n">terminal</span><span class="p">,</span>
-                <span class="n">sucesso</span><span class="o">=</span><span class="n">sucesso</span><span class="p">,</span>
-                <span class="n">inicio</span><span class="o">=</span><span class="n">execucao</span><span class="o">.</span><span class="n">inicio_transicao</span><span class="p">,</span>
-                <span class="n">fim</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">),</span>
-                <span class="n">autor</span><span class="o">=</span><span class="n">contexto</span><span class="o">.</span><span class="n">autor</span><span class="p">,</span>
-                <span class="n">contexto</span><span class="o">=</span><span class="n">contexto</span><span class="p">,</span>
-                <span class="n">mensagem</span><span class="o">=</span><span class="n">mensagem</span><span class="p">,</span>
-            <span class="p">)</span>
 
-            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-                <span class="s2">"Workflow executado com sucesso. Identificador: </span><span class="si">%s</span><span class="s2"> | "</span>
-                <span class="s2">"Estado anterior: </span><span class="si">%s</span><span class="s2"> | Ação: </span><span class="si">%s</span><span class="s2"> | Próximo estado: </span><span class="si">%s</span><span class="s2"> | "</span>
-                <span class="s2">"Terminal: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
-                <span class="n">resultado</span><span class="o">.</span><span class="n">identificador</span><span class="p">,</span>
-                <span class="n">resultado</span><span class="o">.</span><span class="n">estado_anterior</span><span class="p">,</span>
-                <span class="n">resultado</span><span class="o">.</span><span class="n">acao</span><span class="p">,</span>
-                <span class="n">resultado</span><span class="o">.</span><span class="n">proximo_estado</span><span class="p">,</span>
-                <span class="n">resultado</span><span class="o">.</span><span class="n">terminal</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="k">except</span> <span class="n">TransicaoInvalidaError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="n">estado_atual</span> <span class="o">=</span> <span class="n">dados_transicao</span><span class="o">.</span><span class="n">estado_atual</span>
-            <span class="n">resultado</span> <span class="o">=</span> <span class="n">ResultadoWorkflow</span><span class="p">(</span>
-                <span class="n">identificador</span><span class="o">=</span><span class="n">contexto</span><span class="o">.</span><span class="n">identificador</span><span class="p">,</span>
-                <span class="n">estado_anterior</span><span class="o">=</span><span class="n">estado_atual</span><span class="p">,</span>
-                <span class="n">acao</span><span class="o">=</span><span class="n">dados_transicao</span><span class="o">.</span><span class="n">acao</span><span class="o">.</span><span class="n">nome</span><span class="p">,</span>
-                <span class="n">proximo_estado</span><span class="o">=</span><span class="n">estado_atual</span><span class="p">,</span>
-                <span class="n">terminal</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                <span class="n">sucesso</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                <span class="n">inicio</span><span class="o">=</span><span class="n">dados_transicao</span><span class="o">.</span><span class="n">inicio_transicao</span><span class="p">,</span>
-                <span class="n">fim</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">),</span>
-                <span class="n">autor</span><span class="o">=</span><span class="n">contexto</span><span class="o">.</span><span class="n">autor</span><span class="p">,</span>
-                <span class="n">contexto</span><span class="o">=</span><span class="n">contexto</span><span class="p">,</span>
-                <span class="n">mensagem</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Transição não executada! </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
-                <span class="s2">"Falha na execução do workflow. Identificador: </span><span class="si">%s</span><span class="s2"> | "</span>
-                <span class="s2">"Estado atual: </span><span class="si">%s</span><span class="s2"> | Ação: </span><span class="si">%s</span><span class="s2"> | Motivo: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
-                <span class="n">contexto</span><span class="o">.</span><span class="n">identificador</span><span class="p">,</span>
-                <span class="n">estado_atual</span><span class="p">,</span>
-                <span class="n">dados_transicao</span><span class="o">.</span><span class="n">acao</span><span class="o">.</span><span class="n">nome</span><span class="p">,</span>
-                <span class="n">exc</span><span class="p">,</span>
-            <span class="p">)</span>
+        <span class="n">execucao</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validar</span><span class="p">(</span><span class="n">estado</span><span class="p">,</span> <span class="n">acao</span><span class="p">)</span>
+        <span class="n">resultado</span> <span class="o">=</span> <span class="n">ResultadoWorkflow</span><span class="p">(</span>
+            <span class="n">identificador</span><span class="o">=</span><span class="n">contexto</span><span class="o">.</span><span class="n">identificador</span><span class="p">,</span>
+            <span class="n">estado_anterior</span><span class="o">=</span><span class="n">execucao</span><span class="o">.</span><span class="n">estado_atual</span><span class="p">,</span>
+            <span class="n">acao</span><span class="o">=</span><span class="n">execucao</span><span class="o">.</span><span class="n">acao</span><span class="o">.</span><span class="n">nome</span><span class="p">,</span>
+            <span class="n">proximo_estado</span><span class="o">=</span><span class="n">execucao</span><span class="o">.</span><span class="n">acao</span><span class="o">.</span><span class="n">proximo_estado</span><span class="p">,</span>
+            <span class="n">terminal</span><span class="o">=</span><span class="n">execucao</span><span class="o">.</span><span class="n">acao</span><span class="o">.</span><span class="n">terminal</span><span class="p">,</span>
+            <span class="n">sucesso</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">inicio</span><span class="o">=</span><span class="n">execucao</span><span class="o">.</span><span class="n">inicio_transicao</span><span class="p">,</span>
+            <span class="n">fim</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">),</span>
+            <span class="n">autor</span><span class="o">=</span><span class="n">contexto</span><span class="o">.</span><span class="n">autor</span><span class="p">,</span>
+            <span class="n">mensagem</span><span class="o">=</span><span class="s2">"Transição processada com sucesso!"</span><span class="p">,</span>
+        <span class="p">)</span>
 
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+            <span class="s2">"Transição processada com sucesso. Identificador: </span><span class="si">%s</span><span class="s2"> | "</span>
+            <span class="s2">"Estado anterior: </span><span class="si">%s</span><span class="s2"> | Ação: </span><span class="si">%s</span><span class="s2"> | Próximo estado: </span><span class="si">%s</span><span class="s2"> | "</span>
+            <span class="s2">"Terminal: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">resultado</span><span class="o">.</span><span class="n">identificador</span><span class="p">,</span>
+            <span class="n">resultado</span><span class="o">.</span><span class="n">estado_anterior</span><span class="p">,</span>
+            <span class="n">resultado</span><span class="o">.</span><span class="n">acao</span><span class="p">,</span>
+            <span class="n">resultado</span><span class="o">.</span><span class="n">proximo_estado</span><span class="p">,</span>
+            <span class="n">resultado</span><span class="o">.</span><span class="n">terminal</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">resultado</span><span class="o">.</span><span class="n">para_dict</span><span class="p">()</span></div>
 </div>
 

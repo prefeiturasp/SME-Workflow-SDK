@@ -22,7 +22,7 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Índice" href="../genindex.html" />
     <link rel="search" title="Buscar" href="../search.html" />
-    <link rel="next" title="Domínio" href="dominio.html" />
+    <link rel="next" title="Integração" href="integracao.html" />
     <link rel="prev" title="Configuração" href="configuracao.html" /> 
 </head>
 
@@ -70,6 +70,7 @@
 </li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="integracao.html">Integração</a></li>
 <li class="toctree-l2"><a class="reference internal" href="dominio.html">Domínio</a></li>
 <li class="toctree-l2"><a class="reference internal" href="excecoes.html">Exceções</a></li>
 </ul>
@@ -127,7 +128,7 @@ resolvedores para validar as decisões e as transições permitidas.</p>
 <p>O método <a class="reference internal" href="#sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.validar" title="sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.validar"><code class="xref py py-meth docutils literal notranslate"><span class="pre">validar()</span></code></a> verifica se o estado e a ação informados são
 permitidos e se a transição correspondente respeita as regras
 de consistência do workflow.</p>
-<p>O método <a class="reference internal" href="#sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.executar" title="sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.executar"><code class="xref py py-meth docutils literal notranslate"><span class="pre">executar()</span></code></a> produz o resultado da transição validada,
+<p>O método <code class="xref py py-meth docutils literal notranslate"><span class="pre">executar()</span></code> produz o resultado da transição validada,
 contendo os estados envolvidos, a ação, os horários, o autor
 e o contexto da execução.</p>
 <p>O motor não executa regras de negócio específicas da aplicação
@@ -152,7 +153,11 @@ das transições.</p></li>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">configuracao</span> <span class="o">=</span> <span class="n">configurador</span><span class="o">.</span><span class="n">carregar</span><span class="p">(</span><span class="s2">"workflow.yaml"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">configurador</span><span class="o">.</span><span class="n">validar</span><span class="p">(</span><span class="n">configuracao</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">motor</span> <span class="o">=</span> <span class="n">MotorWorkflow</span><span class="p">(</span><span class="n">configuracao</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">execucao</span> <span class="o">=</span> <span class="n">motor</span><span class="o">.</span><span class="n">validar</span><span class="p">(</span><span class="s2">"pendente"</span><span class="p">,</span> <span class="s2">"aprovar"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">resultado</span> <span class="o">=</span> <span class="n">motor</span><span class="o">.</span><span class="n">processar_transicao</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">estado</span><span class="o">=</span><span class="s2">"pendente"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">autor</span><span class="o">=</span><span class="s2">"usuario_sistema"</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
 </pre></div>
 </div>
 </dd>
@@ -224,33 +229,35 @@ configurada e o horário de início da transição.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.executar">
-<span class="sig-name descname"><span class="pre">executar</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dados_transicao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">contexto</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/aplicacao/motor_workflow.html#MotorWorkflow.executar"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.executar" title="Link para esta definição"></a></dt>
-<dd><p>Produz o resultado de uma execução do workflow.</p>
-<p>Recebe os dados previamente validados e o contexto da execução para
-montar o resultado da transição, incluindo os estados envolvidos, a
-ação, os horários, o autor e os dados de contexto.</p>
-<p>Deve ser chamado após a aplicação consumidora executar com sucesso as
-regras de negócio associadas à ação.</p>
+<dt class="sig sig-object py" id="sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.processar_transicao">
+<span class="sig-name descname"><span class="pre">processar_transicao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">autor</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/aplicacao/motor_workflow.html#MotorWorkflow.processar_transicao"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.aplicacao.motor_workflow.MotorWorkflow.processar_transicao" title="Link para esta definição"></a></dt>
+<dd><p>Valida e processa uma transição do workflow.</p>
+<p>Recebe o estado atual, a ação solicitada e a identificação do autor.
+Valida a disponibilidade da ação e a consistência da transição e,
+quando todas as validações são concluídas, produz o resultado
+estruturado da operação.</p>
+<p>O identificador da execução e o contexto são criados internamente
+pelo motor. A aplicação consumidora não precisa criar ou fornecer
+instâncias de <code class="xref py py-class docutils literal notranslate"><span class="pre">ExecucaoValidada</span></code> ou
+<code class="xref py py-class docutils literal notranslate"><span class="pre">ContextoExecucao</span></code>.</p>
 <p>Este método não executa regras de negócio, não altera o estado
-persistido da entidade e não realiza operações de persistência.</p>
-<p>Se ocorrer uma <a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.workflow.TransicaoInvalidaError" title="sme_workflow_sdk.excecoes.workflow.TransicaoInvalidaError"><code class="xref py py-class docutils literal notranslate"><span class="pre">TransicaoInvalidaError</span></code></a> durante a
-resolução da transição, o método captura a exceção e retorna um
-resultado indicando que a execução não foi bem-sucedida.</p>
+persistido da entidade e não realiza operações de persistência.
+A aplicação consumidora é responsável por utilizar o próximo estado
+retornado e atualizar sua entidade.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>dados_transicao</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="dominio.html#sme_workflow_sdk.dominio.execucao_validada.ExecucaoValidada" title="sme_workflow_sdk.dominio.execucao_validada.ExecucaoValidada"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExecucaoValidada</span></code></a></span>) – Dados da transição
-previamente validados  método validar().</p></li>
-<li><p><strong>contexto</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="dominio.html#sme_workflow_sdk.dominio.contexto.ContextoExecucao" title="sme_workflow_sdk.dominio.contexto.ContextoExecucao"><code class="xref py py-class docutils literal notranslate"><span class="pre">ContextoExecucao</span></code></a></span>) – Contexto da execução, incluindo
-identificador, autor e dados adicionais.</p></li>
+<li><p><strong>estado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Nome do estado atual do workflow..</p></li>
+<li><p><strong>acao</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Nome da ação solicitada para o estado informado.</p></li>
+<li><p><strong>autor</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Identificação textual do autor responsável pela
+operação.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><p>Dicionário contendo os dados do resultado da
 execução, incluindo identificador, estado anterior, ação,
 próximo estado, terminalidade, indicador de sucesso, mensagem,
-horários, autor e contexto.</p>
+horários e  autor.</p>
 <p>Os valores de data e hora permanecem como objetos datetime,
 conforme o comportamento de <a class="reference internal" href="dominio.html#sme_workflow_sdk.dominio.resultado.ResultadoWorkflow.para_dict" title="sme_workflow_sdk.dominio.resultado.ResultadoWorkflow.para_dict"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ResultadoWorkflow.para_dict()</span></code></a></p>
 </p>
@@ -258,10 +265,25 @@ conforme o comportamento de <a class="reference internal" href="dominio.html#sme
 <dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
 </dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.configuracao.EstadoInvalidoError" title="sme_workflow_sdk.excecoes.configuracao.EstadoInvalidoError"><strong>EstadoInvalidoError</strong></a> – Se o estado não estiver configurado.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.configuracao.AcaoInvalidaError" title="sme_workflow_sdk.excecoes.configuracao.AcaoInvalidaError"><strong>AcaoInvalidaError</strong></a> – Se a ação não estiver disponível para o estado.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.workflow.TransicaoInvalidaError" title="sme_workflow_sdk.excecoes.workflow.TransicaoInvalidaError"><strong>TransicaoInvalidaError</strong></a> – Se a transição configurada não respeitar
+    as regras de consistência do workflow.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.base.ValidacaoDominioError" title="sme_workflow_sdk.excecoes.base.ValidacaoDominioError"><strong>ValidacaoDominioError</strong></a> – Se o autor ou os dados internos do
+    resultado não atenderem às regras de validação do domínio.</p></li>
+</ul>
+</dd>
 </dl>
 <p class="rubric">Exemplos</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">execucao</span> <span class="o">=</span> <span class="n">motor</span><span class="o">.</span><span class="n">validar</span><span class="p">(</span><span class="s2">"pendente"</span><span class="p">,</span> <span class="s2">"aprovar"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">resultado</span> <span class="o">=</span> <span class="n">motor</span><span class="o">.</span><span class="n">executar</span><span class="p">(</span><span class="n">execucao</span><span class="p">,</span> <span class="n">contexto</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">resultado</span> <span class="o">=</span> <span class="n">motor</span><span class="o">.</span><span class="n">processar_transicao</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">estado</span><span class="o">=</span><span class="s2">"pendente"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">autor</span><span class="o">=</span><span class="s2">"usuario_sistema"</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">resultado</span><span class="p">[</span><span class="s2">"proximo_estado"</span><span class="p">]</span>
+<span class="go">'aprovado'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">resultado</span><span class="p">[</span><span class="s2">"sucesso"</span><span class="p">]</span>
 <span class="go">True</span>
 </pre></div>
@@ -435,7 +457,7 @@ validados pelo <a class="reference internal" href="#sme_workflow_sdk.aplicacao.d
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Rodapé">
         <a href="configuracao.html" class="btn btn-neutral float-left" title="Configuração" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Anterior</a>
-        <a href="dominio.html" class="btn btn-neutral float-right" title="Domínio" accesskey="n" rel="next">Próximo <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="integracao.html" class="btn btn-neutral float-right" title="Integração" accesskey="n" rel="next">Próximo <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>
