@@ -206,16 +206,17 @@ O pacote `integracao` disponibiliza o decorator `@workflow` e o registro central
 O decorator é declarado com os parâmetros `estado` e `acao`:
 
 ```python
+from sme_workflow_sdk import processar_transicao
 from sme_workflow_sdk.integracao import workflow
 
-class SolicitacaoService:
 
+class SolicitacaoService:
     @workflow(estado="pendente", acao="aprovar")
-    def aprovar(self, *, solicitacao, usuario):
-        # Regras de negócio da aplicação
+    def aprovar(self, *, acao: str, solicitacao, usuario):
+        # Regras de negócio da aplicação.
         resultado = processar_transicao(
             estado=solicitacao.status,
-            acao="aprovar",
+            acao=acao,
             autor=str(usuario.id),
         )
 
@@ -228,12 +229,13 @@ class SolicitacaoService:
 
 O decorator possui as seguintes responsabilidades:
 
-- Declarar o estado e a ação associados ao método.
-- Registrar a associação no registro centralizado do SDK.
-- Verificar, no momento da chamada do método, se o estado recebido corresponde ao estado declarado.
+- Validar se `estado` e `acao` foram declarados como strings não vazias.
+- Registrar a associação entre estado, ação e método no registro centralizado do SDK.
+- Receber o argumento nomeado `estado` na chamada e verificar se corresponde ao estado declarado.
+- Injetar no método original a ação declarada, por meio do argumento nomeado `acao`.
 - Encaminhar a chamada ao método original quando a verificação do estado for satisfeita.
 
-O argumento `estado` é recebido pelo wrapper do decorator para realizar essa verificação e não é repassado ao método original. Por isso, o método decorado não deve declarar `estado` em sua assinatura.
+O argumento `estado` é consumido pelo wrapper e não é repassado ao método original. Por isso, o método decorado não deve declarar `estado` em sua assinatura. Em contrapartida, deve declarar o parâmetro nomeado `acao`, pois o decorator injeta esse valor. A aplicação não deve informar `acao` na chamada do método decorado; se informar, o wrapper lança `TypeError`.
 
 A chamada do método deve informar o estado por argumento nomeado:
 
@@ -245,15 +247,15 @@ servico.aprovar(
 )
 ```
 
-O decorator não executa as regras de negócio do método, não realiza a transição no motor e não substitui a validação de transição feita por `processar_transicao()`.
+O decorator não executa as regras de negócio do método nem solicita automaticamente a transição ao motor. O método original executa as regras da aplicação e chama `processar_transicao()` quando apropriado. O motor é responsável por validar a ação conforme o YAML e resolver a transição.
 
 #### Registro das ações
 
-O registro centralizado mantém as associações entre o par `(estado, acao)` e o método declarado.
+O registro centralizado mantém as associações entre o par `(estado, acao)` e a função original declarada pelo decorator.
 
 A mesma ação pode ser registrada para estados diferentes. Entretanto, uma associação já registrada para o mesmo par `(estado, acao)` não deve ser sobrescrita por outro método.
 
-O registro ocorre durante a importação do módulo que contém a declaração do decorator. Isso significa que o Python precisa importar o módulo para executar o decorator e efetuar o registro.
+O registro ocorre durante a importação do módulo que contém a declaração do decorator. Isso significa que o Python precisa importar o módulo para executar o decorator e efetuar o registro. O SDK não realiza descoberta ou importação automática dos módulos da aplicação; essa importação ocorre pelo fluxo normal da própria aplicação.
 
 O registro não é utilizado para validar declarações durante a inicialização do runtime. Assim, a ausência de uma declaração no YAML não impede, por si só, que `configure()` inicialize o motor. A validade da transição solicitada será verificada pelo motor quando `processar_transicao()` for executado.
 
@@ -338,7 +340,7 @@ Esse fluxo é independente da inicialização do runtime. O SDK não realiza a d
 ```text
 Aplicação consumidora
         |
-        | Chamada com estado
+        | Chamada com estado e demais argumentos
         v
      Decorator
         |
@@ -351,12 +353,21 @@ Verificação do estado informado
 Estado compatível           Estado incompatível
         |                          |
         v                          v
-Método original          Exceção de integração
+Injeção da ação             Exceção de integração
+        |
+        v
+Método original da aplicação
+        |
+        v
+Regras de negócio da aplicação
+        |
+        v
+Chamada explícita a processar_transicao()
 ```
 
-Na chamada do método, o decorator compara o estado informado com o estado declarado. Se forem compatíveis, a execução é encaminhada ao método original. Caso contrário, é lançada a exceção correspondente.
+Na chamada do método, o decorator compara o estado informado com o estado declarado. Se forem compatíveis, injeta a ação declarada no argumento nomeado `acao` e encaminha a execução ao método original. Caso contrário, lança a exceção correspondente. A aplicação não deve fornecer `acao` manualmente na chamada.
 
-Essa verificação não substitui a validação da transição pelo motor.
+O método original continua responsável por executar as regras de negócio e solicitar explicitamente a transição ao SDK. Essa verificação do decorator não substitui a validação da transição pelo motor.
 
 ### 5.4 Validação e resolução da transição
 
