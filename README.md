@@ -24,7 +24,7 @@ O SDK é independente do domínio de negócio e de frameworks específicos, pode
 - Persistir o novo estado e o histórico do processo.
 - Gerenciar permissões, auditoria, notificações e demais efeitos externos.
 
-O decorator não executa automaticamente a transição no motor. Ele registra a associação e verifica a compatibilidade do estado informado na chamada. O processamento da transição é solicitado explicitamente pela aplicação por meio de `processar_transicao()`.
+O decorator registra a associação entre estado, ação e método, verifica a compatibilidade do estado informado na chamada e injeta a ação declarada no método original pelo argumento nomeado `acao`. Ele não executa automaticamente a transição no motor: o método da aplicação solicita o processamento explicitamente por meio de `processar_transicao()`.
 
 ## Funcionalidades
 
@@ -103,7 +103,7 @@ O campo `terminal` deve receber um valor booleano (`true` ou `false`). Estados s
 
 ### 1. Inicialize o SDK
 
-A aplicação consumidora precisa apenas informar o caminho do arquivo YAML. Não é necessário importar previamente os serviços que utilizam `@workflow`, nem informar diretórios ou pacotes para descoberta de módulos.
+A aplicação consumidora precisa informar o caminho do arquivo YAML. A chamada de `configure()` não depende da importação prévia dos serviços que utilizam `@workflow`. Entretanto, os módulos que contêm métodos decorados precisam ser importados pelo fluxo normal da aplicação para que o decorator seja executado e registre as declarações. O SDK não realiza descoberta nem importação automática desses módulos.
 
 ```python
 from sme_workflow_sdk import configure
@@ -124,18 +124,18 @@ from sme_workflow_sdk.integracao import workflow
 
 class SolicitacaoService:
     @workflow(estado="pendente", acao="aprovar")
-    def aprovar(self, *, solicitacao, usuario):
+    def aprovar(self, *, acao: str, solicitacao, usuario):
         # Regras de negócio da aplicação consumidora.
         # ...
 
         return processar_transicao(
             estado=solicitacao.status,
-            acao="aprovar",
+            acao=acao,
             autor=str(usuario.id),
         )
 ```
 
-O decorator exige que a chamada do método receba o argumento nomeado `estado`. Esse argumento é utilizado para verificar se o estado atual corresponde ao declarado e não é repassado ao método original.
+O decorator exige que a chamada do método receba o argumento nomeado `estado`. Esse argumento é utilizado para verificar se o estado atual corresponde ao declarado e não é repassado ao método original. A ação declarada em `@workflow` é injetada automaticamente no método original pelo argumento nomeado `acao`; por isso, o método deve declarar esse parâmetro em sua assinatura. A aplicação não deve informar `acao` ao chamar o método decorado.
 
 Os demais argumentos são destinados à implementação do método e podem representar a entidade, o usuário ou outras informações necessárias às regras de negócio.
 
@@ -175,6 +175,8 @@ A persistência continua sendo responsabilidade da aplicação consumidora.
 - A mesma combinação de estado e ação não pode ser registrada por métodos diferentes.
 - O registro da mesma função para a mesma combinação é idempotente.
 - O estado recebido na chamada do método decorado deve ser igual ao estado declarado.
+- A ação declarada no decorator é injetada no método original pelo argumento nomeado `acao`.
+- A aplicação não deve informar `acao` na chamada do método decorado; se informar, o wrapper lança `TypeError`.
 - A declaração do decorator é registrada quando o módulo que a contém é importado pelo fluxo normal da aplicação.
 - O decorator verifica, na chamada do método, se o estado recebido corresponde ao estado declarado.
 - A consistência da transição com o YAML é verificada quando `processar_transicao()` é executado.

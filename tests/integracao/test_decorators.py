@@ -2,7 +2,6 @@ from collections.abc import Callable
 from inspect import unwrap
 from pathlib import Path
 from typing import Any, cast
-from unittest.mock import Mock, patch
 
 import pytest
 
@@ -281,27 +280,36 @@ class TestDecorators:
             == "O decorator @workflow deve ser aplicado a um método ou função."
         )
 
-    def test_decorator_preserva_funcionamento_do_metodo(self) -> None:
-        """O método decorado mantém seus argumentos e retorno."""
+    def test_decorator_injeta_acao_declarada_no_metodo(self) -> None:
+        """O método recebe a ação declarada sem informá-la na chamada."""
 
         class Servico:
             @workflow(estado="pendente", acao="aprovar")
-            def aprovar(self, valor: int) -> int:
-                return valor * 2
+            def aprovar(self, *, acao: str, valor: int) -> tuple[str, int]:
+                return acao, valor
 
-        servico = Servico()
+        resultado = Servico().aprovar(
+            estado="pendente",
+            valor=10,
+        )
 
-        motor = Mock()
-        with patch(
-            "sme_workflow_sdk.runtime.get_workflow",
-            return_value=motor,
+        assert resultado == ("aprovar", 10)
+
+    def test_decorator_nao_permite_informar_acao_manualmente(self) -> None:
+        """A aplicação não pode sobrescrever a ação declarada no decorator."""
+
+        class Servico:
+            @workflow(estado="pendente", acao="aprovar")
+            def aprovar(self, *, acao: str) -> str:
+                return acao
+
+        with pytest.raises(
+            TypeError, match="parâmetro.*definido pelo decorator"
         ):
-            resultado = servico.aprovar(
+            Servico().aprovar(
                 estado="pendente",
-                valor=10,
+                acao="rejeitar",
             )
-
-        assert resultado == 20
 
     @pytest.mark.parametrize(
         ("estado", "acao"),
@@ -344,7 +352,7 @@ class TestDecorators:
 
         class Servico:
             @workflow(estado="aberto", acao="aprovar")
-            def aprovar(self, valor: int) -> int:
+            def aprovar(self, *, acao: str, valor: int) -> int:
                 chamadas.append(valor)
                 return valor * 2
 
@@ -367,7 +375,7 @@ class TestDecorators:
 
         class Servico:
             @workflow(estado="aberto", acao="aprovar")
-            def aprovar(self, valor: int) -> int:
+            def aprovar(self, *, acao: str, valor: int) -> int:
                 return valor * 2
 
         with pytest.raises(TypeError) as exc:
@@ -384,15 +392,15 @@ class TestDecorators:
 
         class Servico:
             @workflow(estado="aberto", acao="aprovar")
-            def aprovar(self, valor: int) -> int:
-                return valor * 2
+            def aprovar(self, *, acao: str, valor: int) -> tuple[str, int]:
+                return acao, valor
 
         resultado = Servico().aprovar(
             estado="aberto",
             valor=10,
         )
 
-        assert resultado == 20
+        assert resultado == ("aprovar", 10)
 
     def test_decorator_rejeita_metodos_com_mesma_combinacao(self) -> None:
         """Não permite métodos diferentes para a mesma combinação."""
