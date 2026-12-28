@@ -9,6 +9,7 @@ from sme_workflow_sdk.excecoes.integracao import (
     EstadoWorkflowIncompativelError,
 )
 from sme_workflow_sdk.integracao.registro_acoes import registro_acoes
+from sme_workflow_sdk.runtime import get_workflow
 
 
 def workflow[Retorno](
@@ -120,8 +121,9 @@ def workflow[Retorno](
         def wrapper(
             *args: Any,
             estado: str,
+            autor: str,
             **kwargs: Any,
-        ) -> Retorno:
+        ) -> Any:
             """Valida a transição e executa o método original.
 
             O estado recebido é comparado com o estado declarado no decorator.
@@ -135,6 +137,7 @@ def workflow[Retorno](
                 *args: (Any): Argumentos posicionais destinados ao método
                     original.
                 estado (str):  Estado atual da entidade que será validada.
+                autor (str):  Estado atual da entidade que será validada.
                 **kwargs (Any): Argumentos nomeados destinados ao método
                     original.
 
@@ -159,7 +162,22 @@ def workflow[Retorno](
                     "e não deve ser informado na chamada do método."
                 )
 
-            return metodo(*args, acao=acao_declarada, **kwargs)
+            if "resultado_workflow" in kwargs:
+                raise TypeError(
+                    "O parâmetro 'resultado_workflow' é definido pelo "
+                    "decorator @workflow e não deve ser informado na "
+                    "chamada do método."
+                )
+            workflow = get_workflow()
+            resultado = workflow.processar_transicao(
+                estado=estado,
+                acao=acao_declarada,
+                autor=autor,
+            )
+            if not resultado["sucesso"]:
+                return resultado
+
+            return metodo(*args, resultado_workflow=resultado, **kwargs)
 
         return wrapper
 
