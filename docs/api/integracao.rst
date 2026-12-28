@@ -15,28 +15,34 @@ que também é responsável por importar os módulos que contêm essas declaraç
 Decorator ``workflow``
 ----------------------
 
-O decorator associa um método a uma combinação de estado e ação. Ele recebe os
-parâmetros nomeados ``estado`` e ``acao``.
+O decorator associa um método da aplicação consumidora a uma combinação de
+estado e ação. Na declaração, recebe os argumentos nomeados ``estado`` e
+``acao``. Ambos devem ser strings não vazias.
 
-Na chamada do método, a aplicação deve informar o estado por argumento
-nomeado. O decorator consome o argumento ``estado`` para compará-lo com o
-estado declarado. Esse argumento não é repassado ao método original e,
-portanto, não deve fazer parte da assinatura do método decorado.
+Na chamada do método, a aplicação deve informar ``estado`` e ``autor`` como
+argumentos nomeados. O decorator consome esses dois argumentos: compara o
+estado recebido com o estado declarado e utiliza o autor para processar a
+transição. Nenhum deles é repassado ao método original.
+
+A ação é obtida da declaração do decorator. O consumidor não deve informar
+``acao`` na chamada. O resultado do processamento é injetado no método
+original pelo argumento nomeado ``resultado_workflow``, que também não deve
+ser informado pelo consumidor.
+
+O decorator solicita automaticamente o processamento da transição antes de
+executar o método original. Quando o motor conclui o processamento, retorna
+um dicionário com ``sucesso=True``; então, o método original é executado e o
+decorator devolve o valor retornado por ele. Se ocorrer uma falha de validação
+ou processamento, o motor propaga a exceção e o método original não é
+executado. O comportamento atual de ``MotorWorkflow.processar_transicao()``
+é retornar somente resultados bem-sucedidos ou propagar uma exceção.
 
 Se o estado recebido for diferente do estado declarado, o decorator lança
-``EstadoWorkflowIncompativelError``. Se for compatível, o decorator injeta a
-ação declarada no método original por meio do argumento nomeado ``acao``.
-Por isso, o método decorado deve declarar o parâmetro ``acao`` em sua
-assinatura. A aplicação não deve informar ``acao`` na chamada do método; se
-essa chave for informada manualmente, o wrapper lança ``TypeError``.
-
-A chamada do decorator não executa as regras de negócio nem solicita
-automaticamente a transição. O método original permanece responsável por
-executar as regras da aplicação e chamar ``processar_transicao()`` quando
-apropriado. A validação realizada pelo decorator verifica apenas a
-compatibilidade do estado; não verifica se a ação está configurada no YAML
-nem resolve a transição. Essa validação é feita pelo motor quando a aplicação
-solicita o processamento da transição.
+``EstadoWorkflowIncompativelError``. Se ``acao`` ou
+``resultado_workflow`` forem informados manualmente na chamada, lança
+``TypeError``. A aplicação continua responsável por importar, pelo seu fluxo
+normal, os módulos que contêm métodos decorados; o SDK não realiza descoberta
+ou importação automática desses módulos.
 
 .. automodule:: sme_workflow_sdk.integracao.decorators
    :members:
