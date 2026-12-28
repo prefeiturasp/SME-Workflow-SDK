@@ -71,8 +71,8 @@ O registro não realiza descoberta ou importação automática dos módulos da a
 O SDK não altera o estado persistido da entidade e não realiza operações de banco de dados. A aplicação consumidora deve utilizar o resultado recebido para atualizar e persistir a entidade:
 
 ```python
-if resultado["sucesso"]:
-    solicitacao.status = resultado["proximo_estado"]
+if resultado_workflow["sucesso"]:
+    solicitacao.status = resultado_workflow["proximo_estado"]
     solicitacao.save()
 ```
 
@@ -97,7 +97,6 @@ class SolicitacaoService:
 
 
 configure("workflow.yaml")
-
 servico = SolicitacaoService()
 resultado = servico.aprovar(
     estado=solicitacao.status,

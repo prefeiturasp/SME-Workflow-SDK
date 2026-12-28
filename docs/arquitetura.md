@@ -118,7 +118,6 @@ As principais funções disponibilizadas são:
 |---|---|
 | `configure()` | Carregar e validar a configuração YAML e inicializar o motor. |
 | `get_workflow()` | Recuperar a instância configurada do motor. |
-| `processar_transicao()` | Encaminhar ao motor a solicitação de transição e retornar o resultado em formato de dicionário. |
 | `shutdown()` | Encerrar o runtime e liberar a instância compartilhada. |
 
 A inicialização é realizada informando o caminho do arquivo YAML:

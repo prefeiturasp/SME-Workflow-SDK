@@ -156,8 +156,8 @@ A função recebe:
 O motor retorna um dicionário com o resultado da transição; já a chamada do método decorado retorna o valor produzido pela implementação original. Por exemplo:
 
 ```python
-if resultado["sucesso"]:
-    solicitacao.status = resultado["proximo_estado"]
+if resultado_workflow["sucesso"]:
+    solicitacao.status = resultado_workflow["proximo_estado"]
     solicitacao.save()
 ```
 
