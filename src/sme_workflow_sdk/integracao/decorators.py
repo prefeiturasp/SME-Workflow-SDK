@@ -88,6 +88,28 @@ def workflow(
             )
 
     """
+    _validar_declaracao(estado, acao)
+    return _criar_decorator(estado, acao)
+
+
+def _validar_declaracao(estado: str, acao: str) -> None:
+    """Valida os parâmetros informados na declaração do decorator.
+
+    Verifica se ``estado`` e ``acao`` são strings que contêm ao menos um
+    caractere diferente de espaço em branco. Essa validação ocorre no momento
+    em que ``@workflow`` é declarado, antes do registro do método.
+
+    Args:
+        estado (str): Estado ao qual a ação será associada.
+        acao (str): Nome da ação declarada para o estado.
+
+    Raises:
+        DeclaracaoWorkflowInvalidaError: Se algum parâmetro não for uma
+            string não vazia.
+
+    Returns:
+        None: Esta função não retorna valor; apenas valida os parâmetros.
+    """
     if not isinstance(estado, str) or not estado.strip():
         raise DeclaracaoWorkflowInvalidaError(
             "O parâmetro 'estado' deve ser uma string não vazia."
@@ -98,8 +120,26 @@ def workflow(
             "O parâmetro 'acao' deve ser uma string não vazia."
         )
 
-    estado_declarado = estado
-    acao_declarada = acao
+
+def _criar_decorator(
+    estado_declarado: str, acao_declarada: str
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Cria o decorator responsável por registrar e envolver o método.
+
+    Mantém os valores declarados de estado e ação no escopo do decorator
+    interno. Quando aplicado a um método, registra a função original no
+    registro centralizado e cria um wrapper que processa a transição antes de
+    executar o método.
+
+    Args:
+        estado_declarado (str): Estado associado ao método decorado.
+        acao_declarada (str): Ação que será processada quando o método for
+            chamado.
+
+    Returns:
+        Callable[[Callable[..., Any]], Callable[..., Any]]: Decorator que
+            recebe o método da aplicação consumidora e devolve seu wrapper.
+    """
 
     def decorator(metodo: Callable[..., Any]) -> Callable[..., Any]:
         """Registra o método e cria o wrapper responsável pela transição.
@@ -178,26 +218,8 @@ def workflow(
                 Any: Valor retornado pelo método original após o
                     processamento bem-sucedido da transição.
             """
-            if estado != estado_declarado:
-                raise EstadoWorkflowIncompativelError(
-                    f"A ação '{acao_declarada}' foi declarada para o estado "
-                    f"'{estado_declarado}', mas recebeu o estado '{estado}'."
-                )
-
-            if "acao" in kwargs:
-                raise TypeError(
-                    "O parâmetro 'acao' é definido pelo decorator @workflow "
-                    "e não deve ser informado na chamada do método."
-                )
-
-            if "resultado_workflow" in kwargs:
-                raise TypeError(
-                    "O parâmetro 'resultado_workflow' é definido pelo "
-                    "decorator @workflow e não deve ser informado na "
-                    "chamada do método."
-                )
-            workflow = get_workflow()
-            resultado = workflow.processar_transicao(
+            _validar_chamada(estado, estado_declarado, acao_declarada, kwargs)
+            resultado = get_workflow().processar_transicao(
                 estado=estado,
                 acao=acao_declarada,
                 autor=autor,
@@ -210,3 +232,54 @@ def workflow(
         return wrapper
 
     return decorator
+
+
+def _validar_chamada(
+    estado: str,
+    estado_declarado: str,
+    acao_declarada: str,
+    kwargs: dict[str, Any],
+) -> None:
+    """Valida os argumentos da chamada ao método decorado.
+
+    Confere se o estado atual informado pelo consumidor corresponde ao estado
+    declarado em ``@workflow``. Também impede que o consumidor informe
+    manualmente ``acao`` ou ``resultado_workflow``, pois esses valores são
+    definidos e controlados pelo decorator.
+
+    Args:
+        estado (str): Estado atual da entidade no momento da chamada.
+        estado_declarado (str): Estado associado ao método na declaração do
+            decorator.
+        acao_declarada (str): Ação associada ao método, utilizada na mensagem
+            de erro quando os estados forem incompatíveis.
+        kwargs (dict[str, Any]): Argumentos nomeados recebidos pelo wrapper e
+            destinados ao método original.
+
+    Raises:
+        EstadoWorkflowIncompativelError: Se o estado atual for diferente do
+            estado declarado no decorator.
+        TypeError: Se ``acao`` ou ``resultado_workflow`` forem informados
+            manualmente na chamada.
+
+    Returns:
+        None: Esta função não retorna valor; apenas valida os argumentos.
+    """
+    if estado != estado_declarado:
+        raise EstadoWorkflowIncompativelError(
+            f"A ação '{acao_declarada}' foi declarada para o estado "
+            f"'{estado_declarado}', mas recebeu o estado '{estado}'."
+        )
+
+    if "acao" in kwargs:
+        raise TypeError(
+            "O parâmetro 'acao' é definido pelo decorator @workflow "
+            "e não deve ser informado na chamada do método."
+        )
+
+    if "resultado_workflow" in kwargs:
+        raise TypeError(
+            "O parâmetro 'resultado_workflow' é definido pelo "
+            "decorator @workflow e não deve ser informado na "
+            "chamada do método."
+        )
