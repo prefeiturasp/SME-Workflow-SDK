@@ -337,6 +337,67 @@ class TestDecorators:
                 acao="rejeitar",
             )
 
+    def test_decorator_nao_permite_informar_resultado_manualmente(
+        self,
+    ) -> None:
+        """O resultado da transição deve ser injetado pelo decorator."""
+
+        class Servico:
+            @workflow(estado="pendente_resultado_manual", acao="aprovar")
+            def aprovar(
+                self, *, resultado_workflow: dict[str, Any]
+            ) -> dict[str, Any]:
+                return resultado_workflow
+
+        with pytest.raises(TypeError) as exc:
+            Servico().aprovar(
+                estado="pendente_resultado_manual",
+                autor="usuario_1",
+                resultado_workflow={"sucesso": True},
+            )
+        assert (
+            str(exc.value)
+            == "O parâmetro 'resultado_workflow' é definido pelo decorator "
+            "@workflow e não deve ser informado na chamada do método."
+        )
+
+    def test_decorator_retorna_resultado_quando_transicao_nao_tem_sucesso(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Não executa o método quando o motor retorna sucesso falso."""
+        resultado_transicao = {
+            "sucesso": False,
+            "mensagem": "Transição negada.",
+        }
+        chamadas: list[bool] = []
+
+        class MotorFake:
+            def processar_transicao(
+                self, *, estado: str, acao: str, autor: str
+            ) -> dict[str, Any]:
+                assert estado == "pendente_resultado_falso"
+                assert acao == "aprovar"
+                assert autor == "usuario_1"
+                return resultado_transicao
+
+        monkeypatch.setattr(
+            "sme_workflow_sdk.integracao.decorators.get_workflow",
+            lambda: MotorFake(),
+        )
+
+        class Servico:
+            @workflow(estado="pendente_resultado_falso", acao="aprovar")
+            def aprovar(self, *, resultado_workflow: dict[str, Any]) -> None:
+                chamadas.append(True)
+
+        resultado = Servico().aprovar(
+            estado="pendente_resultado_falso",
+            autor="usuario_1",
+        )
+
+        assert resultado is resultado_transicao
+        assert chamadas == []
+
     @pytest.mark.parametrize(
         ("estado", "acao"),
         [
