@@ -246,6 +246,68 @@ def _criar_wrapper_sincrono(
     return wrapper
 
 
+def _criar_wrapper_assincrono(
+    metodo: Callable[..., Any],
+    estado_declarado: str,
+    acao_declarada: str,
+) -> Callable[..., Any]:
+    @wraps(metodo)
+    async def wrapper(
+        *args: Any,
+        estado: str,
+        autor: str,
+        **kwargs: Any,
+    ) -> Any:
+        """Processa a transição e executa o método em caso de sucesso.
+
+        O estado recebido é comparado com o estado declarado no decorator.
+        Em seguida, a transição é processada pelo runtime usando a ação
+        declarada e o autor informado. Se houver sucesso, o resultado é
+        injetado no método original pelo argumento ``resultado_workflow``.
+        O estado e o autor não são repassados ao método original. Em caso
+        de falha, o método original não é executado. No comportamento
+        atual de ``MotorWorkflow``, falhas de validação ou processamento
+        são sinalizadas por exceções, que são propagadas ao chamador.
+        A verificação de ``sucesso=False`` é mantida como proteção para
+        implementações que eventualmente retornem esse tipo de resultado.
+
+        Args:
+            *args (Any): Argumentos posicionais destinados ao método
+                original.
+            estado (str): Estado atual da entidade. Deve corresponder ao
+                estado declarado no decorator.
+            autor (str): Identificação do responsável pela operação. É
+                utilizada no processamento da transição.
+            **kwargs (Any): Argumentos nomeados destinados ao método
+                original. Não devem conter ``acao`` nem
+                ``resultado_workflow``, pois esses valores são definidos
+                pelo decorator.
+
+        Raises:
+            EstadoWorkflowIncompativelError: Se o estado recebido for
+                diferente do estado declarado no decorator.
+            TypeError: Se ``acao`` ou ``resultado_workflow`` forem
+                informados como argumentos da chamada.
+            RuntimeError: Se o runtime não estiver configurado.
+
+        Returns:
+            Any: Valor retornado pelo método original após o
+                processamento bem-sucedido da transição.
+        """
+        _validar_chamada(estado, estado_declarado, acao_declarada, kwargs)
+        resultado = get_workflow().processar_transicao(
+            estado=estado,
+            acao=acao_declarada,
+            autor=autor,
+        )
+        if not resultado["sucesso"]:
+            return resultado
+
+        return await metodo(*args, resultado_workflow=resultado, **kwargs)
+
+    return wrapper
+
+
 def _validar_chamada(
     estado: str,
     estado_declarado: str,
