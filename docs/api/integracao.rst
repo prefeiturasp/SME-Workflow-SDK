@@ -44,6 +44,56 @@ Se o estado recebido for diferente do estado declarado, o decorator lança
 normal, os módulos que contêm métodos decorados; o SDK não realiza descoberta
 ou importação automática desses módulos.
 
+Execução síncrona e assíncrona
+------------------------------
+
+O decorator aceita métodos síncronos, declarados com ``def``, e métodos
+assíncronos, declarados com ``async def``. A identificação é feita com
+``inspect.iscoroutinefunction`` no momento em que o decorator é aplicado.
+
+Para um método síncrono, é criado um wrapper síncrono que processa a transição
+e chama a implementação original quando o resultado contém
+``sucesso=True``. Para um método assíncrono, é criado um wrapper assíncrono:
+o processamento da transição continua síncrono e, após o sucesso, a
+implementação original é aguardada com ``await``.
+
+Exemplo de método assíncrono:
+
+.. code-block:: python
+
+   from typing import Any
+   from sme_workflow_sdk.integracao import workflow
+
+   class SolicitacaoService:
+       @workflow(estado="pendente", acao="aprovar")
+       async def aprovar(
+           self,
+           *,
+           resultado_workflow: dict[str, Any],
+           solicitacao_id: int,
+       ) -> None:
+            return resultado_workflow
+
+A chamada também deve ser aguardada:
+
+.. code-block:: python
+
+   resultado = await servico.aprovar(
+       estado=solicitacao.status,
+       autor=str(usuario.id),
+       solicitacao_id=solicitacao.id,
+   )
+
+Em ambos os casos, ``resultado_workflow`` é injetado pelo decorator, e o
+valor retornado ao chamador é o retorno do método original. As exceções
+geradas pelo processamento da transição ou pelo método original são
+propagadas ao chamador.
+
+O suporte assíncrono não significa que o SDK gerencie o event loop ou
+agende tarefas. A aplicação consumidora deve executar e aguardar o método
+assíncrono em um contexto compatível. O SDK não possui integração específica
+com Celery, asyncio runners externos ou outros mecanismos de execução.
+
 .. automodule:: sme_workflow_sdk.integracao.decorators
    :members:
    :undoc-members:
