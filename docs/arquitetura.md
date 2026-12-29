@@ -205,29 +205,38 @@ O pacote `integracao` disponibiliza o decorator `@workflow` e o registro central
 O decorator é declarado com os parâmetros `estado` e `acao`:
 
 ```python
+from typing import Any
+
 from sme_workflow_sdk.integracao import workflow
 
 
 class SolicitacaoService:
-    @workflow(estado="pendente", acao="aprovar")
-    def aprovar(self, *, resultado_workflow, solicitacao):
-        # Regras de negócio da aplicação.
-        if resultado_workflow["sucesso"]:
-            solicitacao.status = resultado_workflow["proximo_estado"]
-            solicitacao.save()
-
+    @workflow(estado="aguardando_analise", acao="aprovar")
+    async def aprovar(
+        self,
+        *,
+        resultado_workflow: dict[str, Any],
+        solicitacao_id: int,
+    ) -> dict[str, Any]:
+        await executar_regra_negocio()
         return resultado_workflow
 ```
 
-Na chamada, a aplicação informa o estado atual e o autor. O decorator solicita o processamento ao motor e repassa o resultado ao método original:
+Como `aprovar` foi declarado com `async def`, a aplicação deve aguardar a chamada. Se `executar_regra_negocio()` for síncrona, ela é chamada sem `await`; se for assíncrona, como no exemplo, é aguardada com `await`.
 
 ```python
-resultado = servico.aprovar(
+resultado = await servico.aprovar(
     estado=solicitacao.status,
     autor=str(usuario.id),
-    solicitacao=solicitacao,
+    solicitacao_id=solicitacao.id,
 )
 ```
+
+Para um método declarado com `def`, a chamada é síncrona e não utiliza `await`.
+
+O decorator aceita métodos síncronos (`def`) e assíncronos (`async def`). A escolha do wrapper depende da declaração do método decorado, não da natureza das funções de negócio chamadas por ele. O processamento da transição permanece síncrono nos dois casos; depois do sucesso, o wrapper síncrono chama o método original normalmente e o wrapper assíncrono aguarda o método original com `await`.
+
+O SDK não cria nem gerencia event loops e não possui integração específica com Celery. A aplicação consumidora é responsável por chamar métodos assíncronos em um contexto que aguarde coroutines e por integrar esses métodos a filas ou executores externos, quando necessário.
 
 O decorator possui as seguintes responsabilidades:
 
