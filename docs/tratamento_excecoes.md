@@ -1,84 +1,81 @@
 # Tratamento de exceções
 
-O SME Workflow SDK utiliza exceções específicas para indicar problemas na configuração, nas declarações dos decorators, na inicialização do runtime e no processamento das transições.
+O SME Workflow SDK utiliza exceções específicas para indicar problemas na leitura e validação da configuração, nas declarações dos decorators, na inicialização do runtime e no processamento das transições.
 
-O tratamento adequado dessas exceções permite que a aplicação consumidora identifique a causa da falha e apresente uma resposta apropriada, sem expor detalhes internos do SDK.
+A aplicação consumidora é responsável por tratar essas exceções e decidir como apresentar ou registrar cada falha. Evite expor mensagens internas ou detalhes técnicos do SDK diretamente ao usuário final.
 
 ## 1. Categorias de exceções
 
-As exceções do SDK estão organizadas em módulos de acordo com o contexto em que podem ocorrer.
+As exceções estão organizadas em módulos conforme o contexto em que são utilizadas. As classes não compartilham uma única exceção-base: cada grupo possui suas próprias classes-base ou deriva diretamente de `Exception` ou `ValueError`.
 
 ### Exceções de configuração
 
-Estão relacionadas à leitura e à validação do arquivo YAML utilizado para definir o workflow.
-
-Podem ocorrer, por exemplo, quando:
-
-- O arquivo de configuração não pode ser localizado ou lido.
-- O conteúdo YAML possui formato inválido.
-- A estrutura da configuração não atende ao contrato esperado.
-- Existem estados ou transições inconsistentes.
-
-Consulte o módulo `sme_workflow_sdk.excecoes.configuracao` para conhecer as exceções específicas dessa categoria.
-
-### Exceções de workflow
-
-Estão relacionadas à validação das operações do workflow.
-
-Podem ocorrer quando:
-
-- O estado informado não existe na configuração.
-- A ação solicitada não está disponível para o estado atual.
-- A transição configurada apresenta inconsistências.
-
-Entre as exceções utilizadas nesse contexto estão:
+Estão relacionadas à localização, leitura e validação do arquivo YAML utilizado para definir o workflow.
 
 | Exceção | Situação |
 |---|---|
-| `EstadoInvalidoError` | O estado informado não é válido no workflow. |
-| `AcaoInvalidaError` | A ação solicitada não está disponível para o estado atual. |
-| `TransicaoInvalidaError` | A transição configurada não atende às regras de consistência do workflow. |
+| `ArquivoNaoEncontradoError` | O arquivo de configuração não foi encontrado ou não pôde ser acessado. |
+| `FormatoInvalidoError` | A extensão ou a estrutura YAML do arquivo é inválida. |
+| `ConfiguracaoInvalidaError` | O conteúdo carregado não possui a estrutura esperada. |
+| `EstadoInvalidoError` | Um estado possui nome, estrutura ou referência inválida durante a validação da configuração ou do estado solicitado. |
+| `AcaoInvalidaError` | Uma ação possui nome, estrutura ou transição inválida, ou não está disponível para o estado atual. |
 
-Consulte o módulo `sme_workflow_sdk.excecoes.workflow` para conhecer a implementação dessas exceções.
+`ArquivoNaoEncontradoError` e `FormatoInvalidoError` derivam de `LeitorWorkflowError`. `ConfiguracaoInvalidaError` também pertence ao grupo de leitura/validação da configuração. `EstadoInvalidoError` e `AcaoInvalidaError` derivam de `ValidadorWorkflowError`.
 
+Consulte `sme_workflow_sdk.excecoes.configuracao` para conhecer essas exceções.
+
+### Exceções de workflow
+
+Estão relacionadas à consistência da transição solicitada.
+
+| Exceção | Situação |
+|---|---|
+| `TransicaoInvalidaError` | A transição não atende às regras de consistência, por exemplo, quando o próximo estado não está configurado, o campo `terminal` não é booleano ou uma transição não terminal aponta para o próprio estado atual. |
+
+Essa exceção está definida em `sme_workflow_sdk.excecoes.workflow`.
+
+### Exceções de domínio
+
+| Exceção | Situação |
+|---|---|
+| `ValidacaoDominioError` | Um dado utilizado na execução ou no resultado não atende às regras de validação do domínio, como autor vazio ou dados inválidos do resultado. |
+
+Essa exceção está definida em `sme_workflow_sdk.excecoes.base` e é utilizada, entre outros pontos, na validação de `ContextoExecucao` e `ResultadoWorkflow`.
 
 ### Exceções de integração
 
-O pacote de integração disponibiliza exceções relacionadas às declarações realizadas pelos decorators.
+Estão relacionadas à declaração e à utilização do decorator `@workflow`.
 
 | Exceção | Situação |
 |---|---|
 | `DeclaracaoWorkflowInvalidaError` | O estado ou a ação declarados são inválidos, ou o decorator foi aplicado a um objeto não chamável. |
-| `AcaoDuplicadaError` | Outro método já está registrado para a mesma combinação de estado e ação. |
-| `EstadoWorkflowIncompativelError` | O estado recebido na chamada do método decorado é diferente do estado declarado. |
+| `AcaoDuplicadaError` | Outro método já foi registrado para a mesma combinação de estado e ação. |
+| `EstadoWorkflowIncompativelError` | O estado informado na chamada do método decorado é diferente do estado declarado no decorator. |
 
-Essas exceções podem ocorrer durante a execução de `processar_transicao()`, quando o estado ou a ação solicitados não forem compatíveis com a configuração YAML. A inicialização não compara as declarações dos decorators com o YAML.
+Essas exceções estão definidas em `sme_workflow_sdk.excecoes.integracao`. A duplicidade é verificada no momento em que o método decorado é registrado. A compatibilidade do estado é verificada quando o método decorado é chamado.
 
+A inicialização do runtime não compara as declarações dos decorators com o conteúdo do YAML. A compatibilidade entre o estado/ação declarados e as transições configuradas é verificada quando a transição é processada.
 
 ## 2. Falhas no processamento
 
-A aplicação solicita o processamento por meio de `processar_transicao()`:
+O SDK disponibiliza duas formas de solicitar o processamento de uma transição:
+
+- chamar diretamente `processar_transicao()`;
+- utilizar um método decorado com `@workflow`, que solicita o processamento automaticamente antes de executar o método original.
+
+Em ambos os casos, as falhas de validação e processamento são sinalizadas por exceções. **O método `processar_transicao()` não retorna um dicionário de falha:** quando conclui o processamento com sucesso, retorna um dicionário com `sucesso=True`; quando ocorre uma falha, propaga a exceção correspondente.
+
+### 2.1. Processamento direto
+
+A aplicação pode chamar a função pública `processar_transicao()` e tratar as exceções conforme a situação:
 
 ```python
 from sme_workflow_sdk import processar_transicao
-
-resultado = processar_transicao(
-    estado="aguardando_analise",
-    acao="aprovar",
-    autor="usuario_sistema",
-)
-```
-
-A chamada pode lançar exceções quando o runtime não estiver inicializado, o estado não existir, a ação não estiver disponível ou a transição for inválida.
-
-Exemplo de tratamento:
-
-```python
-from sme_workflow_sdk import processar_transicao
-from sme_workflow_sdk.excecoes.workflow import (
+from sme_workflow_sdk.excecoes import (
     AcaoInvalidaError,
     EstadoInvalidoError,
     TransicaoInvalidaError,
+    ValidacaoDominioError,
 )
 
 try:
@@ -88,54 +85,117 @@ try:
         autor="usuario_sistema",
     )
 except EstadoInvalidoError:
-    # Tratar estado não reconhecido.
+    # O estado atual não existe na configuração.
     raise
 except AcaoInvalidaError:
-    # Tratar ação não permitida.
+    # A ação não está disponível para o estado atual.
     raise
 except TransicaoInvalidaError:
-    # Tratar transição inconsistente.
+    # A transição configurada não atende às regras de consistência.
+    raise
+except ValidacaoDominioError:
+    # Os dados do contexto ou do resultado não atendem às validações.
     raise
 ```
 
-Os tratamentos apresentados são ilustrativos. A aplicação deve definir como cada situação será convertida em uma resposta adequada ao seu contexto.
+Quando a chamada termina com sucesso, `resultado` é um dicionário que contém, entre outros dados, `sucesso`, `estado_anterior`, `acao`, `proximo_estado`, `terminal`, `identificador`, `autor`, `inicio`, `fim` e `mensagem`. Os campos de data e hora permanecem como objetos `datetime`.
+
+A aplicação consumidora deve utilizar `proximo_estado` para atualizar sua própria entidade e realizar a persistência. O motor não altera o estado persistido nem executa as regras de negócio da aplicação.
+
+### 2.2. Processamento por meio do decorator `@workflow`
+
+Quando um método é decorado, a transição é processada automaticamente antes da execução do método original:
+
+```python
+from typing import Any
+
+from sme_workflow_sdk import workflow
+
+
+class SolicitacaoService:
+    @workflow(estado="aberto", acao="aprovar")
+    def aprovar(
+        self,
+        *,
+        resultado_workflow: dict[str, Any],
+        solicitacao: dict[str, Any],
+    ) -> None:
+        solicitacao["status"] = resultado_workflow["proximo_estado"]
+
+
+servico = SolicitacaoService()
+servico.aprovar(
+    estado=solicitacao["status"],
+    autor=str(usuario.id),
+    solicitacao=solicitacao,
+)
+```
+
+Na chamada do método decorado:
+
+- `estado` deve ser informado e precisa corresponder ao estado declarado no decorator;
+- `autor` identifica quem solicitou a transição;
+- `acao` é definida na declaração do decorator e não deve ser informada novamente;
+- `resultado_workflow` é injetado pelo decorator e não deve ser informado pela aplicação.
+
+Se o estado recebido for diferente do estado declarado, será lançada `EstadoWorkflowIncompativelError`. Se `acao` ou `resultado_workflow` forem informados manualmente, será lançada `TypeError`. Se o runtime não estiver inicializado, será lançada `RuntimeError`.
+
+Se o processamento da transição lançar uma exceção, ela será propagada ao chamador e o método original não será executado. Quando a transição é processada com sucesso, o decorator injeta o dicionário `resultado_workflow` no método original e retorna o valor produzido por esse método.
+
+O decorator mantém uma verificação defensiva para o caso de o motor retornar um resultado com `sucesso=False`. Na implementação atual de `MotorWorkflow.processar_transicao()`, as falhas são lançadas como exceções e o retorno normal contém `sucesso=True`.
 
 ## 3. Tratando falhas na inicialização
 
-A inicialização do SDK pode falhar quando o arquivo YAML não puder ser carregado ou quando sua configuração não for válida.
+A inicialização é realizada por `configure()`. Ela carrega e valida o YAML e, em seguida, cria a instância do motor. Uma falha durante qualquer uma dessas etapas é propagada ao chamador; o runtime não deve ser utilizado como se estivesse inicializado.
 
-Por isso, é importante tratar as exceções durante a inicialização da aplicação.
+Exemplo:
 
 ```python
 from sme_workflow_sdk import configure
+from sme_workflow_sdk.excecoes import (
+    AcaoInvalidaError,
+    ArquivoNaoEncontradoError,
+    ConfiguracaoInvalidaError,
+    EstadoInvalidoError,
+    FormatoInvalidoError,
+)
 
-
-def inicializar_workflow():
-    try:
-        configure("workflow.yaml")
-
-    except Exception:
-        # Registrar a falha e impedir que a aplicação
-        # utilize um workflow que não foi inicializado.
-        raise
+try:
+    configure("workflow.yaml")
+except ArquivoNaoEncontradoError:
+    # Tratar arquivo ausente ou inacessível.
+    raise
+except FormatoInvalidoError:
+    # Tratar extensão ou conteúdo YAML em formato inválido.
+    raise
+except ConfiguracaoInvalidaError:
+    # Tratar estrutura de configuração inválida.
+    raise
+except EstadoInvalidoError:
+    # Tratar estado ou referência inválida na configuração.
+    raise
+except AcaoInvalidaError:
+    # Tratar ação ou transição inconsistente na configuração.
+    raise
 ```
 
-O exemplo utiliza `Exception` apenas para ilustrar o tratamento geral de uma falha de inicialização. Na aplicação, prefira capturar as exceções específicas de configuração disponibilizadas pelo SDK, conforme a necessidade.
+Se o runtime já estiver inicializado com outro caminho de configuração, `configure()` lança `RuntimeError`. Uma nova chamada com o mesmo caminho é idempotente e não cria outra instância do motor.
 
 ## 4. Runtime não inicializado
 
-`processar_transicao()` depende do runtime configurado. Se a aplicação tentar processar uma transição antes de chamar `configure()`, será lançada `RuntimeError`.
+As funções `get_workflow()` e `processar_transicao()` dependem de um runtime previamente inicializado por `configure()`. Se forem chamadas antes da inicialização, `get_workflow()` lança `RuntimeError`, que é propagada por `processar_transicao()` e também pelo decorator `@workflow`.
 
-Garanta que o SDK seja inicializado antes de disponibilizar operações que dependam do workflow.
+Inicialize o SDK durante a preparação da aplicação, antes de disponibilizar operações que dependam do workflow. Ao executar `shutdown()`, a referência global ao motor é removida; chamadas posteriores exigem uma nova inicialização.
 
 ## 5. Boas práticas
 
-- Garanta que os módulos que contêm serviços decorados sejam importados normalmente pela aplicação antes de utilizar esses serviços.
 - Inicialize o SDK antes de processar transições.
-- Trate exceções específicas quando precisar diferenciar as causas da falha.
-- Registre informações suficientes para investigar erros.
-- Não atualize o estado persistido quando o processamento ou as regras de negócio falharem.
-- Mantenha o tratamento e a apresentação de erros sob responsabilidade da aplicação consumidora.
+- Garanta que os módulos que contêm métodos decorados sejam importados pela aplicação para que suas declarações sejam registradas.
+- Capture exceções específicas quando a aplicação precisar tratar cada causa de forma diferente.
+- Não interprete uma falha como um dicionário com `sucesso=False`: no comportamento atual, falhas de validação e processamento são comunicadas por exceções.
+- Registre informações suficientes para investigar a falha, sem expor detalhes internos ao usuário final.
+- Atualize e persista o estado da entidade na aplicação consumidora somente depois que o processamento da transição e as regras de negócio necessárias forem concluídos.
+- Mantenha o tratamento e a apresentação das falhas sob responsabilidade da aplicação consumidora.
 
 ## 6. Referência da API
 

@@ -280,20 +280,45 @@ class TestDecorators:
             == "O decorator @workflow deve ser aplicado a um método ou função."
         )
 
-    def test_decorator_injeta_acao_declarada_no_metodo(self) -> None:
-        """O método recebe a ação declarada sem informá-la na chamada."""
+    def test_decorator_utiliza_acao_declarada_e_injeta_resultado(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Utiliza a ação declarada e injeta o resultado da transição."""
+
+        resultado_transicao = {
+            "sucesso": True,
+            "acao": "aprovar",
+            "proximo_estado": "aprovado",
+        }
+
+        class MotorFake:
+            def processar_transicao(
+                self, *, estado: str, acao: str, autor: str
+            ) -> dict[str, Any]:
+                assert estado == "pendente"
+                assert acao == "aprovar"
+                assert autor == "usuario_1"
+                return resultado_transicao
+
+        monkeypatch.setattr(
+            "sme_workflow_sdk.integracao.decorators.get_workflow",
+            lambda: MotorFake(),
+        )
 
         class Servico:
             @workflow(estado="pendente", acao="aprovar")
-            def aprovar(self, *, acao: str, valor: int) -> tuple[str, int]:
-                return acao, valor
+            def aprovar(
+                self, *, resultado_workflow: dict[str, Any], valor: int
+            ) -> tuple[str, int]:
+                return resultado_workflow["proximo_estado"], valor
 
         resultado = Servico().aprovar(
             estado="pendente",
+            autor="usuario_1",
             valor=10,
         )
 
-        assert resultado == ("aprovar", 10)
+        assert resultado == ("aprovado", 10)
 
     def test_decorator_nao_permite_informar_acao_manualmente(self) -> None:
         """A aplicação não pode sobrescrever a ação declarada no decorator."""
@@ -308,8 +333,70 @@ class TestDecorators:
         ):
             Servico().aprovar(
                 estado="pendente",
+                autor="usuario_1",
                 acao="rejeitar",
             )
+
+    def test_decorator_nao_permite_informar_resultado_manualmente(
+        self,
+    ) -> None:
+        """O resultado da transição deve ser injetado pelo decorator."""
+
+        class Servico:
+            @workflow(estado="pendente_resultado_manual", acao="aprovar")
+            def aprovar(
+                self, *, resultado_workflow: dict[str, Any]
+            ) -> dict[str, Any]:
+                return resultado_workflow
+
+        with pytest.raises(TypeError) as exc:
+            Servico().aprovar(
+                estado="pendente_resultado_manual",
+                autor="usuario_1",
+                resultado_workflow={"sucesso": True},
+            )
+        assert (
+            str(exc.value)
+            == "O parâmetro 'resultado_workflow' é definido pelo decorator "
+            "@workflow e não deve ser informado na chamada do método."
+        )
+
+    def test_decorator_retorna_resultado_quando_transicao_nao_tem_sucesso(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Não executa o método quando o motor retorna sucesso falso."""
+        resultado_transicao = {
+            "sucesso": False,
+            "mensagem": "Transição negada.",
+        }
+        chamadas: list[bool] = []
+
+        class MotorFake:
+            def processar_transicao(
+                self, *, estado: str, acao: str, autor: str
+            ) -> dict[str, Any]:
+                assert estado == "pendente_resultado_falso"
+                assert acao == "aprovar"
+                assert autor == "usuario_1"
+                return resultado_transicao
+
+        monkeypatch.setattr(
+            "sme_workflow_sdk.integracao.decorators.get_workflow",
+            lambda: MotorFake(),
+        )
+
+        class Servico:
+            @workflow(estado="pendente_resultado_falso", acao="aprovar")
+            def aprovar(self, *, resultado_workflow: dict[str, Any]) -> None:
+                chamadas.append(True)
+
+        resultado = Servico().aprovar(
+            estado="pendente_resultado_falso",
+            autor="usuario_1",
+        )
+
+        assert resultado is resultado_transicao
+        assert chamadas == []
 
     @pytest.mark.parametrize(
         ("estado", "acao"),
@@ -352,12 +439,14 @@ class TestDecorators:
 
         class Servico:
             @workflow(estado="aberto", acao="aprovar")
-            def aprovar(self, *, acao: str, valor: int) -> int:
+            def aprovar(
+                self, *, resultado_workflow: dict[str, Any], valor: int
+            ) -> int:
                 chamadas.append(valor)
                 return valor * 2
 
         with pytest.raises(EstadoWorkflowIncompativelError) as exc:
-            Servico().aprovar(estado="aprovado", valor=10)
+            Servico().aprovar(estado="aprovado", autor="usuario_1", valor=10)
 
         assert (
             str(exc.value)
@@ -379,28 +468,33 @@ class TestDecorators:
                 return valor * 2
 
         with pytest.raises(TypeError) as exc:
-            Servico().aprovar(valor=10)
+            Servico().aprovar(autor="usuario_1", valor=10)
 
         assert "missing 1 required keyword-only argument: 'estado'" in str(
             exc.value
         )
 
-    def test_decorator_nao_depende_runtime_configurado(self) -> None:
-        """Executa o método decorado sem depender do runtime"""
+    def test_decorator_exige_runtime_configurado(self) -> None:
+        """Propaga erro quando o método é chamado sem runtime configurado."""
 
         shutdown()
 
         class Servico:
             @workflow(estado="aberto", acao="aprovar")
-            def aprovar(self, *, acao: str, valor: int) -> tuple[str, int]:
-                return acao, valor
+            def aprovar(
+                self, *, resultado_workflow: dict[str, Any], valor: int
+            ) -> int:
+                return valor * 2
 
-        resultado = Servico().aprovar(
-            estado="aberto",
-            valor=10,
-        )
-
-        assert resultado == ("aprovar", 10)
+        with pytest.raises(
+            RuntimeError,
+            match="O runtime do workflow ainda não foi inicializado.",
+        ):
+            Servico().aprovar(
+                estado="aberto",
+                autor="usuario_1",
+                valor=10,
+            )
 
     def test_decorator_rejeita_metodos_com_mesma_combinacao(self) -> None:
         """Não permite métodos diferentes para a mesma combinação."""
