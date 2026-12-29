@@ -197,6 +197,17 @@ def _criar_wrapper_sincrono(
     estado_declarado: str,
     acao_declarada: str,
 ) -> Callable[..., Any]:
+    """_summary_.
+
+    Args:
+        metodo (Callable[..., Any]): _description_
+        estado_declarado (str): _description_
+        acao_declarada (str): _description_
+
+    Returns:
+        Callable[..., Any]: _description_
+    """
+
     @wraps(metodo)
     def wrapper(
         *args: Any,
@@ -240,11 +251,12 @@ def _criar_wrapper_sincrono(
             Any: Valor retornado pelo método original após o
                 processamento bem-sucedido da transição.
         """
-        _validar_chamada(estado, estado_declarado, acao_declarada, kwargs)
-        resultado = get_workflow().processar_transicao(
+        resultado = _processar_transicao(
             estado=estado,
-            acao=acao_declarada,
             autor=autor,
+            estado_declarado=estado_declarado,
+            acao_declarada=acao_declarada,
+            kwargs=kwargs,
         )
         if not resultado["sucesso"]:
             return resultado
@@ -259,6 +271,17 @@ def _criar_wrapper_assincrono(
     estado_declarado: str,
     acao_declarada: str,
 ) -> Callable[..., Any]:
+    """_summary_.
+
+    Args:
+        metodo (Callable[..., Any]): _description_
+        estado_declarado (str): _description_
+        acao_declarada (str): _description_
+
+    Returns:
+        Callable[..., Any]: _description_
+    """
+
     @wraps(metodo)
     async def wrapper(
         *args: Any,
@@ -302,11 +325,12 @@ def _criar_wrapper_assincrono(
             Any: Valor retornado pelo método original após o
                 processamento bem-sucedido da transição.
         """
-        _validar_chamada(estado, estado_declarado, acao_declarada, kwargs)
-        resultado = get_workflow().processar_transicao(
+        resultado = _processar_transicao(
             estado=estado,
-            acao=acao_declarada,
             autor=autor,
+            estado_declarado=estado_declarado,
+            acao_declarada=acao_declarada,
+            kwargs=kwargs,
         )
         if not resultado["sucesso"]:
             return resultado
@@ -314,6 +338,41 @@ def _criar_wrapper_assincrono(
         return await metodo(*args, resultado_workflow=resultado, **kwargs)
 
     return wrapper
+
+
+def _processar_transicao(
+    *,
+    estado: str,
+    autor: str,
+    estado_declarado: str,
+    acao_declarada: str,
+    kwargs: dict[str, Any],
+) -> dict[str, Any]:
+    """Valida a chamada e solicita o processamento da transição.
+
+    Args:
+        estado (str): Estado atual da entidade.
+        autor (str): Identificação do responsável pela operação.
+        estado_declarado (str): Estado associado ao método decorado.
+        acao_declarada (str): Ação declarada no decorator.
+        kwargs (dict[str, Any]): Argumentos nomeados enviados ao método.
+
+    Returns:
+        dict[str, Any]: Resultado retornado pelo motor após processar a
+            transição com sucesso ou resultado defensivo com sucesso falso.
+
+    Raises:
+        EstadoWorkflowIncompativelError: Se o estado recebido não corresponder
+            ao estado declarado.
+        TypeError: Se argumentos reservados forem informados manualmente.
+        RuntimeError: Se o runtime não estiver configurado.
+    """
+    _validar_chamada(estado, estado_declarado, acao_declarada, kwargs)
+    return get_workflow().processar_transicao(
+        estado=estado,
+        acao=acao_declarada,
+        autor=autor,
+    )
 
 
 def _validar_chamada(
