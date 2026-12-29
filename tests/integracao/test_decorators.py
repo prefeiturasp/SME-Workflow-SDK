@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Callable
 from inspect import unwrap
 from pathlib import Path
@@ -5,6 +6,7 @@ from typing import Any, cast
 
 import pytest
 
+from sme_workflow_sdk.excecoes.configuracao import AcaoInvalidaError
 from sme_workflow_sdk.excecoes.integracao import (
     AcaoDuplicadaError,
     DeclaracaoWorkflowInvalidaError,
@@ -281,39 +283,20 @@ class TestDecorators:
         )
 
     def test_decorator_utiliza_acao_declarada_e_injeta_resultado(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, yaml_valido: Path
     ) -> None:
         """Utiliza a ação declarada e injeta o resultado da transição."""
-
-        resultado_transicao = {
-            "sucesso": True,
-            "acao": "aprovar",
-            "proximo_estado": "aprovado",
-        }
-
-        class MotorFake:
-            def processar_transicao(
-                self, *, estado: str, acao: str, autor: str
-            ) -> dict[str, Any]:
-                assert estado == "pendente"
-                assert acao == "aprovar"
-                assert autor == "usuario_1"
-                return resultado_transicao
-
-        monkeypatch.setattr(
-            "sme_workflow_sdk.integracao.decorators.get_workflow",
-            lambda: MotorFake(),
-        )
+        configure(yaml_valido)
 
         class Servico:
-            @workflow(estado="pendente", acao="aprovar")
+            @workflow(estado="aberto", acao="aprovar")
             def aprovar(
                 self, *, resultado_workflow: dict[str, Any], valor: int
             ) -> tuple[str, int]:
                 return resultado_workflow["proximo_estado"], valor
 
         resultado = Servico().aprovar(
-            estado="pendente",
+            estado="aberto",
             autor="usuario_1",
             valor=10,
         )
@@ -516,3 +499,90 @@ class TestDecorators:
             == "Já existe um método registrado para o estado 'pendente' e a "
             "ação 'aprovar': aprovar."
         )
+
+    def test_decorator_executa_metodo_assincrono_e_injeta_resultado(
+        self, yaml_valido: Path
+    ) -> None:
+        """Processa a transição e aguarda o método assíncrono."""
+        configure(yaml_valido)
+
+        class Servico:
+            @workflow(estado="aprovado", acao="iniciar_execucao")
+            async def iniciar_execucao(
+                self, *, resultado_workflow: dict[str, Any], valor: int
+            ) -> tuple[str, int]:
+                await asyncio.sleep(0)
+                return resultado_workflow["proximo_estado"], valor
+
+        resultado = asyncio.run(
+            Servico().iniciar_execucao(
+                estado="aprovado",
+                autor="usuario_1",
+                valor=10,
+            )
+        )
+
+        assert resultado == ("em_execucao", 10)
+
+    def test_decorator_metodo_assincrono_nao_executa_se_transicao_falhar(
+        self, yaml_valido: Path
+    ) -> None:
+        """Propaga a falha da transição sem executar o método assíncrono."""
+        configure(yaml_valido)
+        chamadas: list[bool] = []
+
+        class Servico:
+            @workflow(estado="em_execucao", acao="aprovar")
+            async def aprovar(
+                self, *, resultado_workflow: dict[str, Any]
+            ) -> None:
+                chamadas.append(True)
+
+        with pytest.raises(AcaoInvalidaError) as exc:
+            asyncio.run(
+                Servico().aprovar(
+                    estado="em_execucao",
+                    autor="usuario_1",
+                )
+            )
+
+        assert chamadas == []
+        assert (
+            str(exc.value)
+            == "A ação 'aprovar' não é permitida no estado 'em_execucao'."
+        )
+
+    def test_decorator_metodo_assincrono_retorna_resultado_sem_sucesso(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Não executa o método assíncrono quando o resultado falha."""
+        resultado_transicao = {"sucesso": False, "mensagem": "Negada."}
+        chamadas: list[bool] = []
+
+        class MotorFake:
+            def processar_transicao(
+                self, *, estado: str, acao: str, autor: str
+            ) -> dict[str, Any]:
+                return resultado_transicao
+
+        monkeypatch.setattr(
+            "sme_workflow_sdk.integracao.decorators.get_workflow",
+            lambda: MotorFake(),
+        )
+
+        class Servico:
+            @workflow(estado="aberto", acao="aprovar")
+            async def aprovar(
+                self, *, resultado_workflow: dict[str, Any]
+            ) -> None:
+                chamadas.append(True)
+
+        resultado = asyncio.run(
+            Servico().aprovar(
+                estado="aberto",
+                autor="usuario_1",
+            )
+        )
+
+        assert resultado is resultado_transicao
+        assert chamadas == []
