@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from functools import wraps
+from inspect import iscoroutinefunction
 from typing import Any
 
 from sme_workflow_sdk.excecoes.integracao import (
@@ -174,6 +175,13 @@ def _criar_decorator(
             acao=acao_declarada,
             metodo=metodo,
         )
+
+        if iscoroutinefunction(metodo):
+            return _criar_wrapper_assincrono(
+                metodo,
+                estado_declarado,
+                acao_declarada,
+            )
 
         return _criar_wrapper_sincrono(
             metodo,
