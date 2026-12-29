@@ -144,6 +144,10 @@ Se o processamento da transição lançar uma exceção, ela será propagada ao 
 
 O decorator mantém uma verificação defensiva para o caso de o motor retornar um resultado com `sucesso=False`. Na implementação atual de `MotorWorkflow.processar_transicao()`, as falhas são lançadas como exceções e o retorno normal contém `sucesso=True`.
 
+O decorator aceita métodos síncronos (`def`) e assíncronos (`async def`). No método síncrono, as exceções do processamento e da execução do método original são propagadas diretamente ao chamador. No método assíncrono, essas exceções são propagadas quando a coroutine retornada pelo método decorado é aguardada com `await`. A aplicação deve, portanto, tratar a chamada assíncrona dentro do fluxo assíncrono que a executa.
+
+O SDK não cria nem gerencia um event loop. Quando um método `async def` for executado por um mecanismo que não aguarda coroutines, a aplicação consumidora deverá fornecer a integração necessária para executar e aguardar a coroutine. Isso também se aplica ao uso de Celery: o decorator não transforma a função em uma tarefa Celery e não substitui a integração entre o worker e o mecanismo assíncrono.
+
 ## 3. Tratando falhas na inicialização
 
 A inicialização é realizada por `configure()`. Ela carrega e valida o YAML e, em seguida, cria a instância do motor. Uma falha durante qualquer uma dessas etapas é propagada ao chamador; o runtime não deve ser utilizado como se estivesse inicializado.
