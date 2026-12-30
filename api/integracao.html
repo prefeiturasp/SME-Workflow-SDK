@@ -59,6 +59,12 @@
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Integração</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#decorator-workflow">Decorator <code class="docutils literal notranslate"><span class="pre">workflow</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.integracao.decorators.workflow"><code class="docutils literal notranslate"><span class="pre">workflow()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.integracao.decorators._validar_declaracao"><code class="docutils literal notranslate"><span class="pre">_validar_declaracao()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.integracao.decorators._criar_decorator"><code class="docutils literal notranslate"><span class="pre">_criar_decorator()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.integracao.decorators._criar_wrapper_sincrono"><code class="docutils literal notranslate"><span class="pre">_criar_wrapper_sincrono()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.integracao.decorators._criar_wrapper_assincrono"><code class="docutils literal notranslate"><span class="pre">_criar_wrapper_assincrono()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.integracao.decorators._processar_transicao"><code class="docutils literal notranslate"><span class="pre">_processar_transicao()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sme_workflow_sdk.integracao.decorators._validar_chamada"><code class="docutils literal notranslate"><span class="pre">_validar_chamada()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#registro-de-acoes">Registro de ações</a><ul>
@@ -113,84 +119,367 @@ de negócio. O método decorado continua pertencendo à aplicação consumidora,
 que também é responsável por importar os módulos que contêm essas declarações.</p>
 <section id="decorator-workflow">
 <h2>Decorator <code class="docutils literal notranslate"><span class="pre">workflow</span></code><a class="headerlink" href="#decorator-workflow" title="Link para este cabeçalho"></a></h2>
-<p>O decorator associa um método a uma combinação de estado e ação. Ele recebe os
-parâmetros nomeados <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">acao</span></code>.</p>
-<p>Na chamada do método, a aplicação deve informar o estado por argumento
-nomeado. O decorator consome o argumento <code class="docutils literal notranslate"><span class="pre">estado</span></code> para compará-lo com o
-estado declarado. Esse argumento não é repassado ao método original e,
-portanto, não deve fazer parte da assinatura do método decorado.</p>
+<p>O decorator associa um método da aplicação consumidora a uma combinação de
+estado e ação. Na declaração, recebe os argumentos nomeados <code class="docutils literal notranslate"><span class="pre">estado</span></code> e
+<code class="docutils literal notranslate"><span class="pre">acao</span></code>. Ambos devem ser strings não vazias.</p>
+<p>Na chamada do método, a aplicação deve informar <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">autor</span></code> como
+argumentos nomeados. O decorator consome esses dois argumentos: compara o
+estado recebido com o estado declarado e utiliza o autor para processar a
+transição. Nenhum deles é repassado ao método original.</p>
+<p>A ação é obtida da declaração do decorator. O consumidor não deve informar
+<code class="docutils literal notranslate"><span class="pre">acao</span></code> na chamada. O resultado do processamento é injetado no método
+original pelo argumento nomeado <code class="docutils literal notranslate"><span class="pre">resultado_workflow</span></code>, que também não deve
+ser informado pelo consumidor.</p>
+<p>O decorator solicita automaticamente o processamento da transição antes de
+executar o método original. Quando o motor conclui o processamento, retorna
+um dicionário com <code class="docutils literal notranslate"><span class="pre">sucesso=True</span></code>; então, o método original é executado e o
+decorator devolve o valor retornado por ele. Se ocorrer uma falha de validação
+ou processamento, o motor propaga a exceção e o método original não é
+executado. O comportamento atual de <code class="docutils literal notranslate"><span class="pre">MotorWorkflow.processar_transicao()</span></code>
+é retornar somente resultados bem-sucedidos ou propagar uma exceção.</p>
+<p>O decorator aceita métodos síncronos e assíncronos. A natureza do wrapper é
+determinada pela declaração do método decorado: <code class="docutils literal notranslate"><span class="pre">def</span></code> utiliza um wrapper
+síncrono, enquanto <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> utiliza um wrapper assíncrono que aguarda o
+método original com <code class="docutils literal notranslate"><span class="pre">await</span></code>. O processamento da transição realizado pelo
+SDK permanece síncrono nos dois casos.</p>
+<p>Exemplo de método síncrono com regra de negócio síncrona:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
+    <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">resultado_workflow</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">solicitacao_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">executar_regra_negocio</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">resultado_workflow</span>
+
+<span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
+<span class="n">resultado</span> <span class="o">=</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+    <span class="n">solicitacao_id</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Exemplo de método assíncrono que chama uma regra de negócio síncrona:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
+    <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">resultado_workflow</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">solicitacao_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">executar_regra_negocio</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">resultado_workflow</span>
+
+<span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
+<span class="n">resultado</span> <span class="o">=</span> <span class="k">await</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+    <span class="n">solicitacao_id</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Exemplo de método assíncrono que chama uma regra de negócio assíncrona:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
+    <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">resultado_workflow</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">solicitacao_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="k">await</span> <span class="n">executar_regra_negocio</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">resultado_workflow</span>
+
+<span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
+<span class="n">resultado</span> <span class="o">=</span> <span class="k">await</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+    <span class="n">solicitacao_id</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Um método declarado com <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> sempre deve ser aguardado, mesmo quando
+chama uma função de negócio síncrona. O SDK não cria nem gerencia o event loop
+e não integra automaticamente o decorator a Celery ou a outro executor de
+tarefas. Cabe à aplicação consumidora fornecer o mecanismo que execute e
+aguarde a coroutine quando o ambiente de execução não oferecer esse suporte.</p>
 <p>Se o estado recebido for diferente do estado declarado, o decorator lança
-<code class="docutils literal notranslate"><span class="pre">EstadoWorkflowIncompativelError</span></code>. Se for compatível, o decorator injeta a
-ação declarada no método original por meio do argumento nomeado <code class="docutils literal notranslate"><span class="pre">acao</span></code>.
-Por isso, o método decorado deve declarar o parâmetro <code class="docutils literal notranslate"><span class="pre">acao</span></code> em sua
-assinatura. A aplicação não deve informar <code class="docutils literal notranslate"><span class="pre">acao</span></code> na chamada do método; se
-essa chave for informada manualmente, o wrapper lança <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
-<p>A chamada do decorator não executa as regras de negócio nem solicita
-automaticamente a transição. O método original permanece responsável por
-executar as regras da aplicação e chamar <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> quando
-apropriado. A validação realizada pelo decorator verifica apenas a
-compatibilidade do estado; não verifica se a ação está configurada no YAML
-nem resolve a transição. Essa validação é feita pelo motor quando a aplicação
-solicita o processamento da transição.</p>
+<code class="docutils literal notranslate"><span class="pre">EstadoWorkflowIncompativelError</span></code>. Se <code class="docutils literal notranslate"><span class="pre">acao</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">resultado_workflow</span></code> forem informados manualmente na chamada, lança
+<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>. A aplicação continua responsável por importar, pelo seu fluxo
+normal, os módulos que contêm métodos decorados; o SDK não realiza descoberta
+ou importação automática desses módulos.</p>
 <p id="module-sme_workflow_sdk.integracao.decorators">Decorators para declarar ações associadas aos estados do workflow.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="sme_workflow_sdk.integracao.decorators.workflow">
-<span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.integracao.decorators.</span></span><span class="sig-name descname"><span class="pre">workflow</span></span><span class="sig-paren">[</span><em class="sig-param"><span class="n"><span class="pre">Retorno</span></span></em><span class="sig-paren">]</span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/integracao/decorators.html#workflow"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.integracao.decorators.workflow" title="Link para esta definição"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.integracao.decorators.</span></span><span class="sig-name descname"><span class="pre">workflow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/integracao/decorators.html#workflow"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.integracao.decorators.workflow" title="Link para esta definição"></a></dt>
 <dd><p>Associa um método da aplicação consumidora a um estado e uma ação.</p>
-<p>Ao ser chamado, o método decorado exige o estado atual da entidade, compara
-esse estado com o declarado e valida a transição por meio do motor
-configurado no runtime. Somente após a validação bem-sucedida a
-implementação original é executada.</p>
-<p>O argumento <code class="docutils literal notranslate"><span class="pre">estado</span></code> é consumido pelo decorator e não é repassado ao
-método original.</p>
-<p>O método original é armazenado no registro centralizado para permitir que
-o SDK localize a implementação associada à combinação de estado e ação,
-sem instanciar classes da aplicação consumidora.</p>
-<p>A validação de duplicidade é realizada pelo <a class="reference internal" href="#sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes" title="sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes"><code class="xref py py-class docutils literal notranslate"><span class="pre">RegistroAcoes</span></code></a>.</p>
+<p>Ao ser chamado, o decorator recebe o estado atual da entidade e a
+identificação do autor, solicita o processamento da transição ao runtime
+e executa o método original somente quando o motor retorna sucesso.</p>
+<p>O parâmetro <code class="docutils literal notranslate"><span class="pre">estado</span></code> é utilizado exclusivamente pelo decorator e não é
+repassado ao método original. O parâmetro <code class="docutils literal notranslate"><span class="pre">autor</span></code> também é utilizado
+pelo decorator para identificar o responsável pelo processamento da
+transição e não é repassado ao método original.</p>
+<p>A ação é definida exclusivamente na declaração do decorator e não deve
+ser informada novamente na chamada do método. O resultado do processamento
+é injetado automaticamente no método original pelo argumento
+<code class="docutils literal notranslate"><span class="pre">resultado_workflow</span></code>, que não deve ser informado pelo consumidor.</p>
+<p>O método original é armazenado no registro centralizado, sem instanciar
+classes da aplicação consumidora. A validação de duplicidade é realizada
+pelo <a class="reference internal" href="#sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes" title="sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes"><code class="xref py py-class docutils literal notranslate"><span class="pre">RegistroAcoes</span></code></a>.</p>
+<p>O decorator aceita métodos síncronos (<code class="docutils literal notranslate"><span class="pre">def</span></code>) e assíncronos
+(<code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>). Para métodos assíncronos, o processamento da transição
+ocorre de forma síncrona e, após o sucesso, o método original é aguardado
+com <code class="docutils literal notranslate"><span class="pre">await</span></code>. Assim, o SDK não depende de um framework de execução
+assíncrona específico.</p>
+<p>Quando o motor conclui o processamento, retorna um dicionário com
+<code class="docutils literal notranslate"><span class="pre">sucesso=True</span></code>. O método original é então executado e o decorator
+retorna o valor produzido por esse método. Se a validação ou o
+processamento da transição falhar, o motor propaga a exceção e o método
+original não é executado. O decorator também mantém uma verificação
+defensiva para não executar o método caso receba um resultado com
+<code class="docutils literal notranslate"><span class="pre">sucesso=False</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>estado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Nome do estado do workflow ao qual o método será
-associado.</p></li>
-<li><p><strong>acao</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Nome da ação do workflow executada pelo método.</p></li>
+associado. Deve ser informado em cada chamada do método decorado.</p></li>
+<li><p><strong>acao</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Nome da ação do workflow executada pelo método. É definida
+na declaração do decorator.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
-<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.integracao.DeclaracaoWorkflowInvalidaError" title="sme_workflow_sdk.excecoes.integracao.DeclaracaoWorkflowInvalidaError"><strong>DeclaracaoWorkflowInvalidaError</strong></a> – e o estado ou a ação não forem
+<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.integracao.DeclaracaoWorkflowInvalidaError" title="sme_workflow_sdk.excecoes.integracao.DeclaracaoWorkflowInvalidaError"><strong>DeclaracaoWorkflowInvalidaError</strong></a> – Se o estado ou a ação não forem
     strings não vazias ou se o objeto decorado não for chamável.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.integracao.AcaoDuplicadaError" title="sme_workflow_sdk.excecoes.integracao.AcaoDuplicadaError"><strong>AcaoDuplicadaError</strong></a> – Se já existir outro método registrado para
-    a mesma combinação de estado e ação.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.integracao.AcaoDuplicadaError" title="sme_workflow_sdk.excecoes.integracao.AcaoDuplicadaError"><strong>AcaoDuplicadaError</strong></a> – Se outro método já estiver registrado para a
+    mesma combinação de estado e ação.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.integracao.EstadoWorkflowIncompativelError" title="sme_workflow_sdk.excecoes.integracao.EstadoWorkflowIncompativelError"><strong>EstadoWorkflowIncompativelError</strong></a> – Se o estado recebido na chamada for
     diferente do estado declarado no decorator.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Se <code class="docutils literal notranslate"><span class="pre">acao</span></code> ou <code class="docutils literal notranslate"><span class="pre">resultado_workflow</span></code> forem informados
+    novamente na chamada do método.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><strong>RuntimeError</strong></a> – Se o runtime não estiver configurado.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Um decorator que registra o método e retorna
-uma função que valida a transição antes de executar o método original.</p>
+<dd class="field-odd"><p>Decorator que registra o método, processa a
+transição e executa a implementação original em caso de sucesso,
+preservando a natureza síncrona ou assíncrona do método decorado.</p>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <code class="docutils literal notranslate"><span class="pre">Retorno</span></code>]], <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <code class="docutils literal notranslate"><span class="pre">Retorno</span></code>]]</span></p>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
 </dd>
 </dl>
 <p class="rubric">Exemplo</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
-    <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"pendente"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span> <span class="p">,</span> <span class="n">acao</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
-        <span class="c1"># Regras de negócio da aplicação consumidora.</span>
-        <span class="k">return</span> <span class="n">solicitacao</span>
-</pre></div>
-</div>
-<p>A chamada do método exige o estado atual:</p>
-<blockquote>
-<div><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">resultado</span> <span class="o">=</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
-    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aberto"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">resultado_workflow</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">solicitacao</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">solicitacao</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">resultado_workflow</span><span class="p">[</span><span class="s2">"proximo_estado"</span><span class="p">]</span>
+        <span class="p">)</span>
+
+<span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
+<span class="n">resultado</span> <span class="o">=</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="p">[</span><span class="s2">"status"</span><span class="p">],</span>
+    <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
     <span class="n">solicitacao</span><span class="o">=</span><span class="n">solicitacao</span><span class="p">,</span>
-    <span class="n">usuario</span><span class="o">=</span><span class="n">usuario</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
-</div></blockquote>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="sme_workflow_sdk.integracao.decorators._validar_declaracao">
+<span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.integracao.decorators.</span></span><span class="sig-name descname"><span class="pre">_validar_declaracao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">estado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/integracao/decorators.html#_validar_declaracao"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.integracao.decorators._validar_declaracao" title="Link para esta definição"></a></dt>
+<dd><p>Valida os parâmetros informados na declaração do decorator.</p>
+<p>Verifica se <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">acao</span></code> são strings que contêm ao menos um
+caractere diferente de espaço em branco. Essa validação ocorre no momento
+em que <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code> é declarado, antes do registro do método.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>estado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Estado ao qual a ação será associada.</p></li>
+<li><p><strong>acao</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Nome da ação declarada para o estado.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.integracao.DeclaracaoWorkflowInvalidaError" title="sme_workflow_sdk.excecoes.integracao.DeclaracaoWorkflowInvalidaError"><strong>DeclaracaoWorkflowInvalidaError</strong></a> – Se algum parâmetro não for uma
+    string não vazia.</p>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Esta função não retorna valor; apenas valida os parâmetros.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="sme_workflow_sdk.integracao.decorators._criar_decorator">
+<span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.integracao.decorators.</span></span><span class="sig-name descname"><span class="pre">_criar_decorator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">estado_declarado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao_declarada</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/integracao/decorators.html#_criar_decorator"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.integracao.decorators._criar_decorator" title="Link para esta definição"></a></dt>
+<dd><p>Cria o decorator responsável por registrar e envolver o método.</p>
+<p>Mantém os valores declarados de estado e ação no escopo do decorator
+interno. Quando aplicado a um método, registra a função original no
+registro centralizado e cria um wrapper que processa a transição antes de
+executar o método.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>estado_declarado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Estado associado ao método decorado.</p></li>
+<li><p><strong>acao_declarada</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Ação que será processada quando o método for
+chamado.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Decorator que</dt><dd><p>recebe o método da aplicação consumidora e devolve seu wrapper.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="sme_workflow_sdk.integracao.decorators._criar_wrapper_sincrono">
+<span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.integracao.decorators.</span></span><span class="sig-name descname"><span class="pre">_criar_wrapper_sincrono</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">metodo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado_declarado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao_declarada</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/integracao/decorators.html#_criar_wrapper_sincrono"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.integracao.decorators._criar_wrapper_sincrono" title="Link para esta definição"></a></dt>
+<dd><p>Cria o wrapper para executar métodos síncronos.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>metodo</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span>) – Método original decorado.</p></li>
+<li><p><strong>estado_declarado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Estado associado ao método.</p></li>
+<li><p><strong>acao_declarada</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Ação associada ao método.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Wrapper síncrono que processa a transição antes</dt><dd><p>de executar o método original.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="sme_workflow_sdk.integracao.decorators._criar_wrapper_assincrono">
+<span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.integracao.decorators.</span></span><span class="sig-name descname"><span class="pre">_criar_wrapper_assincrono</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">metodo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado_declarado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao_declarada</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/integracao/decorators.html#_criar_wrapper_assincrono"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.integracao.decorators._criar_wrapper_assincrono" title="Link para esta definição"></a></dt>
+<dd><p>Cria o wrapper para executar métodos assíncronos.</p>
+<p>O processamento da transição permanece síncrono. Após o sucesso, o método
+original é aguardado com <code class="docutils literal notranslate"><span class="pre">await</span></code>, preservando seu comportamento
+assíncrono e seu valor de retorno.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>metodo</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span>) – Método assíncrono original decorado.</p></li>
+<li><p><strong>estado_declarado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Estado associado ao método.</p></li>
+<li><p><strong>acao_declarada</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Ação associada ao método.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Wrapper assíncrono que processa a transição antes</dt><dd><p>de aguardar a execução do método original.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="sme_workflow_sdk.integracao.decorators._processar_transicao">
+<span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.integracao.decorators.</span></span><span class="sig-name descname"><span class="pre">_processar_transicao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">autor</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado_declarado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao_declarada</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/integracao/decorators.html#_processar_transicao"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.integracao.decorators._processar_transicao" title="Link para esta definição"></a></dt>
+<dd><p>Valida a chamada e solicita o processamento da transição.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>estado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Estado atual da entidade.</p></li>
+<li><p><strong>autor</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Identificação do responsável pela operação.</p></li>
+<li><p><strong>estado_declarado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Estado associado ao método decorado.</p></li>
+<li><p><strong>acao_declarada</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Ação declarada no decorator.</p></li>
+<li><p><strong>kwargs</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span>) – Argumentos nomeados enviados ao método.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Resultado retornado pelo motor após processar a</dt><dd><p>transição com sucesso ou resultado defensivo com sucesso falso.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.integracao.EstadoWorkflowIncompativelError" title="sme_workflow_sdk.excecoes.integracao.EstadoWorkflowIncompativelError"><strong>EstadoWorkflowIncompativelError</strong></a> – Se o estado recebido não corresponder
+    ao estado declarado.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Se argumentos reservados forem informados manualmente.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><strong>RuntimeError</strong></a> – Se o runtime não estiver configurado.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="sme_workflow_sdk.integracao.decorators._validar_chamada">
+<span class="sig-prename descclassname"><span class="pre">sme_workflow_sdk.integracao.decorators.</span></span><span class="sig-name descname"><span class="pre">_validar_chamada</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">estado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">estado_declarado</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acao_declarada</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/sme_workflow_sdk/integracao/decorators.html#_validar_chamada"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#sme_workflow_sdk.integracao.decorators._validar_chamada" title="Link para esta definição"></a></dt>
+<dd><p>Valida os argumentos da chamada ao método decorado.</p>
+<p>Confere se o estado atual informado pelo consumidor corresponde ao estado
+declarado em <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code>. Também impede que o consumidor informe
+manualmente <code class="docutils literal notranslate"><span class="pre">acao</span></code> ou <code class="docutils literal notranslate"><span class="pre">resultado_workflow</span></code>, pois esses valores são
+definidos e controlados pelo decorator.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>estado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Estado atual da entidade no momento da chamada.</p></li>
+<li><p><strong>estado_declarado</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Estado associado ao método na declaração do
+decorator.</p></li>
+<li><p><strong>acao_declarada</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Ação associada ao método, utilizada na mensagem
+de erro quando os estados forem incompatíveis.</p></li>
+<li><p><strong>kwargs</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span>) – Argumentos nomeados recebidos pelo wrapper e
+destinados ao método original.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="excecoes.html#sme_workflow_sdk.excecoes.integracao.EstadoWorkflowIncompativelError" title="sme_workflow_sdk.excecoes.integracao.EstadoWorkflowIncompativelError"><strong>EstadoWorkflowIncompativelError</strong></a> – Se o estado atual for diferente do
+    estado declarado no decorator.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Se <code class="docutils literal notranslate"><span class="pre">acao</span></code> ou <code class="docutils literal notranslate"><span class="pre">resultado_workflow</span></code> forem informados
+    manualmente na chamada.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Esta função não retorna valor; apenas valida os argumentos.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 </section>

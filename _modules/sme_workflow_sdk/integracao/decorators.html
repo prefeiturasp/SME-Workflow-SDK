@@ -81,73 +81,126 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">wraps</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">inspect</span><span class="w"> </span><span class="kn">import</span> <span class="n">iscoroutinefunction</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.excecoes.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DeclaracaoWorkflowInvalidaError</span><span class="p">,</span>
     <span class="n">EstadoWorkflowIncompativelError</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao.registro_acoes</span><span class="w"> </span><span class="kn">import</span> <span class="n">registro_acoes</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.runtime</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_workflow</span>
 
 
 <div class="viewcode-block" id="workflow">
 <a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.decorators.workflow">[documentos]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">workflow</span><span class="p">[</span><span class="n">Retorno</span><span class="p">](</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">workflow</span><span class="p">(</span>
     <span class="o">*</span><span class="p">,</span> <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">]],</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">]]:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Associa um método da aplicação consumidora a um estado e uma ação.</span>
 
-<span class="sd">    Ao ser chamado, o método decorado exige o estado atual da entidade, compara</span>
-<span class="sd">    esse estado com o declarado e valida a transição por meio do motor</span>
-<span class="sd">    configurado no runtime. Somente após a validação bem-sucedida a</span>
-<span class="sd">    implementação original é executada.</span>
+<span class="sd">    Ao ser chamado, o decorator recebe o estado atual da entidade e a</span>
+<span class="sd">    identificação do autor, solicita o processamento da transição ao runtime</span>
+<span class="sd">    e executa o método original somente quando o motor retorna sucesso.</span>
 
-<span class="sd">    O argumento ``estado`` é consumido pelo decorator e não é repassado ao</span>
-<span class="sd">    método original.</span>
+<span class="sd">    O parâmetro ``estado`` é utilizado exclusivamente pelo decorator e não é</span>
+<span class="sd">    repassado ao método original. O parâmetro ``autor`` também é utilizado</span>
+<span class="sd">    pelo decorator para identificar o responsável pelo processamento da</span>
+<span class="sd">    transição e não é repassado ao método original.</span>
 
-<span class="sd">    O método original é armazenado no registro centralizado para permitir que</span>
-<span class="sd">    o SDK localize a implementação associada à combinação de estado e ação,</span>
-<span class="sd">    sem instanciar classes da aplicação consumidora.</span>
+<span class="sd">    A ação é definida exclusivamente na declaração do decorator e não deve</span>
+<span class="sd">    ser informada novamente na chamada do método. O resultado do processamento</span>
+<span class="sd">    é injetado automaticamente no método original pelo argumento</span>
+<span class="sd">    ``resultado_workflow``, que não deve ser informado pelo consumidor.</span>
 
-<span class="sd">    A validação de duplicidade é realizada pelo :class:`RegistroAcoes</span>
+<span class="sd">    O método original é armazenado no registro centralizado, sem instanciar</span>
+<span class="sd">    classes da aplicação consumidora. A validação de duplicidade é realizada</span>
+<span class="sd">    pelo :class:`RegistroAcoes</span>
 <span class="sd">    &lt;sme_workflow_sdk.integracao.registro_acoes.RegistroAcoes&gt;`.</span>
+
+<span class="sd">    O decorator aceita métodos síncronos (``def``) e assíncronos</span>
+<span class="sd">    (``async def``). Para métodos assíncronos, o processamento da transição</span>
+<span class="sd">    ocorre de forma síncrona e, após o sucesso, o método original é aguardado</span>
+<span class="sd">    com ``await``. Assim, o SDK não depende de um framework de execução</span>
+<span class="sd">    assíncrona específico.</span>
+
+<span class="sd">    Quando o motor conclui o processamento, retorna um dicionário com</span>
+<span class="sd">    ``sucesso=True``. O método original é então executado e o decorator</span>
+<span class="sd">    retorna o valor produzido por esse método. Se a validação ou o</span>
+<span class="sd">    processamento da transição falhar, o motor propaga a exceção e o método</span>
+<span class="sd">    original não é executado. O decorator também mantém uma verificação</span>
+<span class="sd">    defensiva para não executar o método caso receba um resultado com</span>
+<span class="sd">    ``sucesso=False``.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        estado (str): Nome do estado do workflow ao qual o método será</span>
-<span class="sd">            associado.</span>
-<span class="sd">        acao (str): Nome da ação do workflow executada pelo método.</span>
+<span class="sd">            associado. Deve ser informado em cada chamada do método decorado.</span>
+<span class="sd">        acao (str): Nome da ação do workflow executada pelo método. É definida</span>
+<span class="sd">            na declaração do decorator.</span>
 
 <span class="sd">    Raises:</span>
-<span class="sd">        DeclaracaoWorkflowInvalidaError: e o estado ou a ação não forem</span>
+<span class="sd">        DeclaracaoWorkflowInvalidaError: Se o estado ou a ação não forem</span>
 <span class="sd">            strings não vazias ou se o objeto decorado não for chamável.</span>
-<span class="sd">        AcaoDuplicadaError: Se já existir outro método registrado para</span>
-<span class="sd">            a mesma combinação de estado e ação.</span>
+<span class="sd">        AcaoDuplicadaError: Se outro método já estiver registrado para a</span>
+<span class="sd">            mesma combinação de estado e ação.</span>
 <span class="sd">        EstadoWorkflowIncompativelError: Se o estado recebido na chamada for</span>
 <span class="sd">            diferente do estado declarado no decorator.</span>
+<span class="sd">        TypeError: Se ``acao`` ou ``resultado_workflow`` forem informados</span>
+<span class="sd">            novamente na chamada do método.</span>
+<span class="sd">        RuntimeError: Se o runtime não estiver configurado.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        Callable[..., Retorno]: Um decorator que registra o método e retorna</span>
-<span class="sd">        uma função que valida a transição antes de executar o método original.</span>
+<span class="sd">        Callable[..., Any]: Decorator que registra o método, processa a</span>
+<span class="sd">        transição e executa a implementação original em caso de sucesso,</span>
+<span class="sd">        preservando a natureza síncrona ou assíncrona do método decorado.</span>
 
 <span class="sd">    Example:</span>
 <span class="sd">        .. code-block:: python</span>
 
 <span class="sd">            class SolicitacaoService:</span>
-<span class="sd">                @workflow(estado="pendente", acao="aprovar")</span>
-<span class="sd">                def aprovar(self, * , acao, solicitacao, usuario):</span>
-<span class="sd">                    # Regras de negócio da aplicação consumidora.</span>
-<span class="sd">                    return solicitacao</span>
+<span class="sd">                @workflow(estado="aberto", acao="aprovar")</span>
+<span class="sd">                def aprovar(</span>
+<span class="sd">                    self,</span>
+<span class="sd">                    *,</span>
+<span class="sd">                    resultado_workflow: dict[str, Any],</span>
+<span class="sd">                    solicitacao: dict[str, Any],</span>
+<span class="sd">                ) -&gt; None:</span>
+<span class="sd">                    solicitacao["status"] = (</span>
+<span class="sd">                        resultado_workflow["proximo_estado"]</span>
+<span class="sd">                    )</span>
 
-<span class="sd">        A chamada do método exige o estado atual:</span>
-
-<span class="sd">       .. code-block:: python</span>
-
+<span class="sd">            servico = SolicitacaoService()</span>
 <span class="sd">            resultado = servico.aprovar(</span>
-<span class="sd">                estado=solicitacao.status,</span>
+<span class="sd">                estado=solicitacao["status"],</span>
+<span class="sd">                autor=str(usuario.id),</span>
 <span class="sd">                solicitacao=solicitacao,</span>
-<span class="sd">                usuario=usuario,</span>
 <span class="sd">            )</span>
 
+<span class="sd">    """</span>
+    <span class="n">_validar_declaracao</span><span class="p">(</span><span class="n">estado</span><span class="p">,</span> <span class="n">acao</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_criar_decorator</span><span class="p">(</span><span class="n">estado</span><span class="p">,</span> <span class="n">acao</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="_validar_declaracao">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.decorators._validar_declaracao">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">_validar_declaracao</span><span class="p">(</span><span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Valida os parâmetros informados na declaração do decorator.</span>
+
+<span class="sd">    Verifica se ``estado`` e ``acao`` são strings que contêm ao menos um</span>
+<span class="sd">    caractere diferente de espaço em branco. Essa validação ocorre no momento</span>
+<span class="sd">    em que ``@workflow`` é declarado, antes do registro do método.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        estado (str): Estado ao qual a ação será associada.</span>
+<span class="sd">        acao (str): Nome da ação declarada para o estado.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        DeclaracaoWorkflowInvalidaError: Se algum parâmetro não for uma</span>
+<span class="sd">            string não vazia.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        None: Esta função não retorna valor; apenas valida os parâmetros.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">estado</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">estado</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
         <span class="k">raise</span> <span class="n">DeclaracaoWorkflowInvalidaError</span><span class="p">(</span>
@@ -157,18 +210,39 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">acao</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">acao</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
         <span class="k">raise</span> <span class="n">DeclaracaoWorkflowInvalidaError</span><span class="p">(</span>
             <span class="s2">"O parâmetro 'acao' deve ser uma string não vazia."</span>
-        <span class="p">)</span>
+        <span class="p">)</span></div>
 
-    <span class="n">estado_declarado</span> <span class="o">=</span> <span class="n">estado</span>
-    <span class="n">acao_declarada</span> <span class="o">=</span> <span class="n">acao</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">decorator</span><span class="p">(</span><span class="n">metodo</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Retorno</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""Registra o método e cria o wrapper de validação.</span>
 
-<span class="sd">        O método original é armazenado no registro centralizado. Em seguida,</span>
-<span class="sd">        é criado um wrapper que intercepta as chamadas, obtém o motor</span>
-<span class="sd">        configurado e valida a transição antes de executar a implementação</span>
-<span class="sd">        original.</span>
+<div class="viewcode-block" id="_criar_decorator">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.decorators._criar_decorator">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">_criar_decorator</span><span class="p">(</span>
+    <span class="n">estado_declarado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">acao_declarada</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Cria o decorator responsável por registrar e envolver o método.</span>
+
+<span class="sd">    Mantém os valores declarados de estado e ação no escopo do decorator</span>
+<span class="sd">    interno. Quando aplicado a um método, registra a função original no</span>
+<span class="sd">    registro centralizado e cria um wrapper que processa a transição antes de</span>
+<span class="sd">    executar o método.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        estado_declarado (str): Estado associado ao método decorado.</span>
+<span class="sd">        acao_declarada (str): Ação que será processada quando o método for</span>
+<span class="sd">            chamado.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Callable[[Callable[..., Any]], Callable[..., Any]]: Decorator que</span>
+<span class="sd">            recebe o método da aplicação consumidora e devolve seu wrapper.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">decorator</span><span class="p">(</span><span class="n">metodo</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Registra o método e cria o wrapper responsável pela transição.</span>
+
+<span class="sd">        O método original é armazenado no registro centralizado. O wrapper</span>
+<span class="sd">        intercepta as chamadas, valida o estado recebido, solicita o</span>
+<span class="sd">        processamento da transição ao runtime e executa a implementação</span>
+<span class="sd">        original somente quando a transição é bem-sucedida.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            metodo (Callable[..., Retorno]): Função ou método da aplicação</span>
@@ -177,13 +251,12 @@
 <span class="sd">        Raises:</span>
 <span class="sd">            DeclaracaoWorkflowInvalidaError: Se o objeto recebido não for</span>
 <span class="sd">                chamável.</span>
-<span class="sd">            EstadoWorkflowIncompativelError: Se outro método já estiver</span>
-<span class="sd">                registrado para a mesma combinação de estado e ação.</span>
+<span class="sd">            AcaoDuplicadaError: Se outro método já estiver registrado para a</span>
+<span class="sd">                mesma combinação de estado e ação.</span>
 
 <span class="sd">        Returns:</span>
-<span class="sd">            Callable[..., Retorno]:  Um wrapper que preserva os metadados do</span>
-<span class="sd">            método original e realiza a validação da transição antes de sua</span>
-<span class="sd">            execução.</span>
+<span class="sd">            Callable[..., Any]: Wrapper que preserva os metadados do método</span>
+<span class="sd">                original e controla o processamento da transição.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">metodo</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">DeclaracaoWorkflowInvalidaError</span><span class="p">(</span>
@@ -194,57 +267,289 @@
         <span class="n">registro_acoes</span><span class="o">.</span><span class="n">registrar</span><span class="p">(</span>
             <span class="n">estado</span><span class="o">=</span><span class="n">estado_declarado</span><span class="p">,</span>
             <span class="n">acao</span><span class="o">=</span><span class="n">acao_declarada</span><span class="p">,</span>
-            <span class="n">metodo</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">metodo</span><span class="p">),</span>
+            <span class="n">metodo</span><span class="o">=</span><span class="n">metodo</span><span class="p">,</span>
         <span class="p">)</span>
 
-        <span class="nd">@wraps</span><span class="p">(</span><span class="n">metodo</span><span class="p">)</span>
-        <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span>
-            <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-            <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-            <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-        <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Retorno</span><span class="p">:</span>
-<span class="w">            </span><span class="sd">"""Valida a transição e executa o método original.</span>
+        <span class="k">if</span> <span class="n">iscoroutinefunction</span><span class="p">(</span><span class="n">metodo</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">_criar_wrapper_assincrono</span><span class="p">(</span>
+                <span class="n">metodo</span><span class="p">,</span>
+                <span class="n">estado_declarado</span><span class="p">,</span>
+                <span class="n">acao_declarada</span><span class="p">,</span>
+            <span class="p">)</span>
 
-<span class="sd">            O estado recebido é comparado com o estado declarado no decorator.</span>
-<span class="sd">            Em seguida, o motor configurado no runtime valida se a ação está</span>
-<span class="sd">            permitida conforme a configuração do workflow.</span>
-
-<span class="sd">            O argumento ``estado`` não é repassado ao método original.</span>
-<span class="sd">            Os demais argumentos posicionais e nomeados são preservados.</span>
-
-<span class="sd">            Args:</span>
-<span class="sd">                *args: (Any): Argumentos posicionais destinados ao método</span>
-<span class="sd">                    original.</span>
-<span class="sd">                estado (str):  Estado atual da entidade que será validada.</span>
-<span class="sd">                **kwargs (Any): Argumentos nomeados destinados ao método</span>
-<span class="sd">                    original.</span>
-
-<span class="sd">            Raises:</span>
-<span class="sd">                EstadoWorkflowIncompativelError: Se o estado recebido</span>
-<span class="sd">                    for diferente do estado declarado no decorator.</span>
-<span class="sd">                TypeError: Se a ação for passada como parâmetro.</span>
-
-<span class="sd">            Returns:</span>
-<span class="sd">                Retorno: O resultado produzido pela execução do método</span>
-<span class="sd">                    original.</span>
-<span class="sd">            """</span>
-            <span class="k">if</span> <span class="n">estado</span> <span class="o">!=</span> <span class="n">estado_declarado</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">EstadoWorkflowIncompativelError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"A ação '</span><span class="si">{</span><span class="n">acao_declarada</span><span class="si">}</span><span class="s2">' foi declarada para o estado "</span>
-                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">estado_declarado</span><span class="si">}</span><span class="s2">', mas recebeu o estado '</span><span class="si">{</span><span class="n">estado</span><span class="si">}</span><span class="s2">'."</span>
-                <span class="p">)</span>
-
-            <span class="k">if</span> <span class="s2">"acao"</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                    <span class="s2">"O parâmetro 'acao' é definido pelo decorator @workflow "</span>
-                    <span class="s2">"e não deve ser informado na chamada do método."</span>
-                <span class="p">)</span>
-
-            <span class="k">return</span> <span class="n">metodo</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="n">acao_declarada</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-
-        <span class="k">return</span> <span class="n">wrapper</span>
+        <span class="k">return</span> <span class="n">_criar_wrapper_sincrono</span><span class="p">(</span>
+            <span class="n">metodo</span><span class="p">,</span>
+            <span class="n">estado_declarado</span><span class="p">,</span>
+            <span class="n">acao_declarada</span><span class="p">,</span>
+        <span class="p">)</span>
 
     <span class="k">return</span> <span class="n">decorator</span></div>
+
+
+
+<div class="viewcode-block" id="_criar_wrapper_sincrono">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.decorators._criar_wrapper_sincrono">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">_criar_wrapper_sincrono</span><span class="p">(</span>
+    <span class="n">metodo</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">estado_declarado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">acao_declarada</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Cria o wrapper para executar métodos síncronos.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        metodo (Callable[..., Any]): Método original decorado.</span>
+<span class="sd">        estado_declarado (str): Estado associado ao método.</span>
+<span class="sd">        acao_declarada (str): Ação associada ao método.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Callable[..., Any]: Wrapper síncrono que processa a transição antes</span>
+<span class="sd">            de executar o método original.</span>
+<span class="sd">    """</span>
+
+    <span class="nd">@wraps</span><span class="p">(</span><span class="n">metodo</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span>
+        <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">autor</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Processa a transição e executa o método síncrono original.</span>
+
+<span class="sd">        Utiliza o estado e o autor recebidos na chamada para solicitar ao</span>
+<span class="sd">        runtime o processamento da ação declarada em ``@workflow``. Quando o</span>
+<span class="sd">        resultado indica sucesso, repassa os argumentos originais ao método e</span>
+<span class="sd">        injeta o resultado da transição por meio de ``resultado_workflow``.</span>
+
+<span class="sd">        O estado, o autor e a ação são utilizados pelo decorator e não são</span>
+<span class="sd">        encaminhados ao método original. O argumento ``resultado_workflow``</span>
+<span class="sd">        também é reservado e não pode ser informado pelo consumidor.</span>
+
+<span class="sd">        Se o processamento retornar ``sucesso=False``, devolve esse resultado</span>
+<span class="sd">        sem executar o método original. Exceções levantadas durante a</span>
+<span class="sd">        validação ou o processamento da transição são propagadas ao chamador.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args (Any): Argumentos posicionais destinados ao método original,</span>
+<span class="sd">                incluindo ``self`` quando se tratar de um método de instância.</span>
+<span class="sd">            estado (str): Estado atual da entidade. Deve ser igual ao estado</span>
+<span class="sd">                declarado no decorator.</span>
+<span class="sd">            autor (str): Identificação do responsável pela solicitação da</span>
+<span class="sd">                transição, utilizada pelo motor do workflow.</span>
+<span class="sd">            **kwargs (Any): Argumentos nomeados destinados ao método original.</span>
+<span class="sd">                Não podem conter ``acao`` nem ``resultado_workflow``, pois</span>
+<span class="sd">                esses parâmetros são controlados pelo decorator.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EstadoWorkflowIncompativelError: Se o estado informado for</span>
+<span class="sd">                diferente do estado associado ao método.</span>
+<span class="sd">            TypeError: Se ``acao`` ou ``resultado_workflow`` forem informados</span>
+<span class="sd">                manualmente entre os argumentos nomeados.</span>
+<span class="sd">            RuntimeError: Se o runtime do workflow não estiver configurado.</span>
+<span class="sd">            Exception: Propaga as exceções geradas pela validação ou pelo</span>
+<span class="sd">                processamento da transição.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Any: Valor retornado pelo método original quando a transição é</span>
+<span class="sd">            concluída com sucesso. Se o resultado do processamento contiver</span>
+<span class="sd">            ``sucesso=False``, retorna esse dicionário sem executar o método.</span>
+<span class="sd">        """</span>
+        <span class="n">resultado</span> <span class="o">=</span> <span class="n">_processar_transicao</span><span class="p">(</span>
+            <span class="n">estado</span><span class="o">=</span><span class="n">estado</span><span class="p">,</span>
+            <span class="n">autor</span><span class="o">=</span><span class="n">autor</span><span class="p">,</span>
+            <span class="n">estado_declarado</span><span class="o">=</span><span class="n">estado_declarado</span><span class="p">,</span>
+            <span class="n">acao_declarada</span><span class="o">=</span><span class="n">acao_declarada</span><span class="p">,</span>
+            <span class="n">kwargs</span><span class="o">=</span><span class="n">kwargs</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"sucesso"</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="n">resultado</span>
+
+        <span class="k">return</span> <span class="n">metodo</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">resultado_workflow</span><span class="o">=</span><span class="n">resultado</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">wrapper</span></div>
+
+
+
+<div class="viewcode-block" id="_criar_wrapper_assincrono">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.decorators._criar_wrapper_assincrono">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">_criar_wrapper_assincrono</span><span class="p">(</span>
+    <span class="n">metodo</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">estado_declarado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">acao_declarada</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Cria o wrapper para executar métodos assíncronos.</span>
+
+<span class="sd">    O processamento da transição permanece síncrono. Após o sucesso, o método</span>
+<span class="sd">    original é aguardado com ``await``, preservando seu comportamento</span>
+<span class="sd">    assíncrono e seu valor de retorno.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        metodo (Callable[..., Any]): Método assíncrono original decorado.</span>
+<span class="sd">        estado_declarado (str): Estado associado ao método.</span>
+<span class="sd">        acao_declarada (str): Ação associada ao método.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Callable[..., Any]: Wrapper assíncrono que processa a transição antes</span>
+<span class="sd">            de aguardar a execução do método original.</span>
+<span class="sd">    """</span>
+
+    <span class="nd">@wraps</span><span class="p">(</span><span class="n">metodo</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span>
+        <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">autor</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Processa a transição e aguarda o método assíncrono original.</span>
+
+<span class="sd">        Solicita ao runtime, de forma síncrona, o processamento da ação</span>
+<span class="sd">        declarada em ``@workflow``, utilizando o estado atual e a identificação</span>
+<span class="sd">        do autor recebidos na chamada. Somente depois de confirmar o sucesso</span>
+<span class="sd">        da transição, aguarda a execução do método original com ``await``.</span>
+
+<span class="sd">        O resultado do processamento é injetado no método original pelo</span>
+<span class="sd">        argumento ``resultado_workflow``. Os argumentos ``estado`` e ``autor``</span>
+<span class="sd">        são consumidos pelo wrapper, e a ação utilizada é sempre a declarada</span>
+<span class="sd">        no decorator. Por isso, o consumidor não deve informar manualmente</span>
+<span class="sd">        ``acao`` nem ``resultado_workflow``.</span>
+
+<span class="sd">        Se o processamento retornar ``sucesso=False``, devolve o resultado</span>
+<span class="sd">        sem iniciar a execução do método original. Qualquer exceção gerada</span>
+<span class="sd">        durante a validação ou o processamento da transição é propagada, e o</span>
+<span class="sd">        método assíncrono não é chamado. Exceções levantadas pelo próprio</span>
+<span class="sd">        método original também são propagadas ao chamador quando o coroutine</span>
+<span class="sd">        é aguardado.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args (Any): Argumentos posicionais destinados ao método original,</span>
+<span class="sd">                incluindo ``self`` quando se tratar de um método de instância.</span>
+<span class="sd">            estado (str): Estado atual da entidade. Deve corresponder ao</span>
+<span class="sd">                estado declarado no decorator.</span>
+<span class="sd">            autor (str): Identificação do responsável pela solicitação da</span>
+<span class="sd">                transição, utilizada pelo motor do workflow.</span>
+<span class="sd">            **kwargs (Any): Argumentos nomeados destinados ao método original.</span>
+<span class="sd">                Não podem conter ``acao`` nem ``resultado_workflow``, pois</span>
+<span class="sd">                esses parâmetros são definidos ou injetados pelo decorator.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EstadoWorkflowIncompativelError: Se o estado informado for</span>
+<span class="sd">                diferente do estado associado ao método.</span>
+<span class="sd">            TypeError: Se ``acao`` ou ``resultado_workflow`` forem informados</span>
+<span class="sd">                manualmente entre os argumentos nomeados.</span>
+<span class="sd">            RuntimeError: Se o runtime do workflow não estiver configurado.</span>
+<span class="sd">            Exception: Propaga as exceções geradas pela validação, pelo</span>
+<span class="sd">                processamento da transição ou pela execução do método original.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Any: Corrotina que, quando aguardada, retorna o valor produzido</span>
+<span class="sd">            pelo método original após o sucesso da transição. Se o resultado</span>
+<span class="sd">            do processamento contiver ``sucesso=False``, retorna esse</span>
+<span class="sd">            dicionário sem executar o método original.</span>
+<span class="sd">        """</span>
+        <span class="n">resultado</span> <span class="o">=</span> <span class="n">_processar_transicao</span><span class="p">(</span>
+            <span class="n">estado</span><span class="o">=</span><span class="n">estado</span><span class="p">,</span>
+            <span class="n">autor</span><span class="o">=</span><span class="n">autor</span><span class="p">,</span>
+            <span class="n">estado_declarado</span><span class="o">=</span><span class="n">estado_declarado</span><span class="p">,</span>
+            <span class="n">acao_declarada</span><span class="o">=</span><span class="n">acao_declarada</span><span class="p">,</span>
+            <span class="n">kwargs</span><span class="o">=</span><span class="n">kwargs</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"sucesso"</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="n">resultado</span>
+
+        <span class="k">return</span> <span class="k">await</span> <span class="n">metodo</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">resultado_workflow</span><span class="o">=</span><span class="n">resultado</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">wrapper</span></div>
+
+
+
+<div class="viewcode-block" id="_processar_transicao">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.decorators._processar_transicao">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">_processar_transicao</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">autor</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">estado_declarado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">acao_declarada</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Valida a chamada e solicita o processamento da transição.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        estado (str): Estado atual da entidade.</span>
+<span class="sd">        autor (str): Identificação do responsável pela operação.</span>
+<span class="sd">        estado_declarado (str): Estado associado ao método decorado.</span>
+<span class="sd">        acao_declarada (str): Ação declarada no decorator.</span>
+<span class="sd">        kwargs (dict[str, Any]): Argumentos nomeados enviados ao método.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        dict[str, Any]: Resultado retornado pelo motor após processar a</span>
+<span class="sd">            transição com sucesso ou resultado defensivo com sucesso falso.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        EstadoWorkflowIncompativelError: Se o estado recebido não corresponder</span>
+<span class="sd">            ao estado declarado.</span>
+<span class="sd">        TypeError: Se argumentos reservados forem informados manualmente.</span>
+<span class="sd">        RuntimeError: Se o runtime não estiver configurado.</span>
+<span class="sd">    """</span>
+    <span class="n">_validar_chamada</span><span class="p">(</span><span class="n">estado</span><span class="p">,</span> <span class="n">estado_declarado</span><span class="p">,</span> <span class="n">acao_declarada</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">get_workflow</span><span class="p">()</span><span class="o">.</span><span class="n">processar_transicao</span><span class="p">(</span>
+        <span class="n">estado</span><span class="o">=</span><span class="n">estado</span><span class="p">,</span>
+        <span class="n">acao</span><span class="o">=</span><span class="n">acao_declarada</span><span class="p">,</span>
+        <span class="n">autor</span><span class="o">=</span><span class="n">autor</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="_validar_chamada">
+<a class="viewcode-back" href="../../../api/integracao.html#sme_workflow_sdk.integracao.decorators._validar_chamada">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">_validar_chamada</span><span class="p">(</span>
+    <span class="n">estado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">estado_declarado</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">acao_declarada</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Valida os argumentos da chamada ao método decorado.</span>
+
+<span class="sd">    Confere se o estado atual informado pelo consumidor corresponde ao estado</span>
+<span class="sd">    declarado em ``@workflow``. Também impede que o consumidor informe</span>
+<span class="sd">    manualmente ``acao`` ou ``resultado_workflow``, pois esses valores são</span>
+<span class="sd">    definidos e controlados pelo decorator.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        estado (str): Estado atual da entidade no momento da chamada.</span>
+<span class="sd">        estado_declarado (str): Estado associado ao método na declaração do</span>
+<span class="sd">            decorator.</span>
+<span class="sd">        acao_declarada (str): Ação associada ao método, utilizada na mensagem</span>
+<span class="sd">            de erro quando os estados forem incompatíveis.</span>
+<span class="sd">        kwargs (dict[str, Any]): Argumentos nomeados recebidos pelo wrapper e</span>
+<span class="sd">            destinados ao método original.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        EstadoWorkflowIncompativelError: Se o estado atual for diferente do</span>
+<span class="sd">            estado declarado no decorator.</span>
+<span class="sd">        TypeError: Se ``acao`` ou ``resultado_workflow`` forem informados</span>
+<span class="sd">            manualmente na chamada.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        None: Esta função não retorna valor; apenas valida os argumentos.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">estado</span> <span class="o">!=</span> <span class="n">estado_declarado</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">EstadoWorkflowIncompativelError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"A ação '</span><span class="si">{</span><span class="n">acao_declarada</span><span class="si">}</span><span class="s2">' foi declarada para o estado "</span>
+            <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">estado_declarado</span><span class="si">}</span><span class="s2">', mas recebeu o estado '</span><span class="si">{</span><span class="n">estado</span><span class="si">}</span><span class="s2">'."</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="s2">"acao"</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="s2">"O parâmetro 'acao' é definido pelo decorator @workflow "</span>
+            <span class="s2">"e não deve ser informado na chamada do método."</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="s2">"resultado_workflow"</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="s2">"O parâmetro 'resultado_workflow' é definido pelo "</span>
+            <span class="s2">"decorator @workflow e não deve ser informado na "</span>
+            <span class="s2">"chamada do método."</span>
+        <span class="p">)</span></div>
 
 </pre></div>
 

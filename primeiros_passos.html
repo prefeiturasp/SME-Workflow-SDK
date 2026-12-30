@@ -58,7 +58,12 @@
 <li class="toctree-l3"><a class="reference internal" href="#estrutura-da-configuracao">Estrutura da configuração</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#declarar-uma-acao-com-decorator">Declarar uma ação com decorator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#declarar-uma-acao-com-decorator">Declarar uma ação com decorator</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#metodo-sincrono">Método síncrono</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#metodo-assincrono-com-regra-de-negocio-sincrona">Método assíncrono com regra de negócio síncrona</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#metodo-assincrono-com-regra-de-negocio-assincrona">Método assíncrono com regra de negócio assíncrona</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="#inicializar-o-sdk">Inicializar o SDK</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#executar-uma-acao">Executar uma ação</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#encerrar-o-runtime">Encerrar o runtime</a></li>
@@ -242,27 +247,98 @@
 </section>
 <section id="declarar-uma-acao-com-decorator">
 <h2>Declarar uma ação com decorator<a class="headerlink" href="#declarar-uma-acao-com-decorator" title="Link para este cabeçalho"></a></h2>
-<p>O decorator <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code> associa um método da aplicação consumidora a um estado e uma ação definidos no YAML.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">processar_transicao</span>
+<p>O decorator <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code> associa um método da aplicação consumidora a um estado e a uma ação definidos no YAML. O SDK identifica automaticamente se o método decorado foi declarado com <code class="docutils literal notranslate"><span class="pre">def</span></code> ou <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> e utiliza o wrapper correspondente.</p>
+<section id="metodo-sincrono">
+<h3>Método síncrono<a class="headerlink" href="#metodo-sincrono" title="Link para este cabeçalho"></a></h3>
+<p>Quando o método decorado e a regra de negócio são síncronos, utilize <code class="docutils literal notranslate"><span class="pre">def</span></code> e faça a chamada normalmente, sem <code class="docutils literal notranslate"><span class="pre">await</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
 <span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
     <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">acao</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">solicitacao</span><span class="p">,</span> <span class="n">usuario</span><span class="p">):</span>
-        <span class="c1"># Executar as regras de negócio da aplicação.</span>
-        <span class="c1"># ...</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">resultado_workflow</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">solicitacao_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">executar_regra_negocio</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">resultado_workflow</span>
 
-        <span class="k">return</span> <span class="n">processar_transicao</span><span class="p">(</span>
-            <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-            <span class="n">acao</span><span class="o">=</span><span class="n">acao</span><span class="p">,</span>
-            <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
-        <span class="p">)</span>
+
+<span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
+<span class="n">resultado</span> <span class="o">=</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+    <span class="n">solicitacao_id</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+<span class="p">)</span>
 </pre></div>
 </div>
-<p>O decorator registra a associação quando o módulo é importado. Na chamada do método, o argumento nomeado <code class="docutils literal notranslate"><span class="pre">estado</span></code> é obrigatório e deve corresponder ao estado declarado. Esse argumento é consumido pelo decorator e não é repassado ao método original.</p>
-<p>A ação declarada em <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code> é injetada automaticamente no método original pelo argumento nomeado <code class="docutils literal notranslate"><span class="pre">acao</span></code>. Por isso, o método deve declarar <code class="docutils literal notranslate"><span class="pre">acao</span></code> em sua assinatura, mas a aplicação não deve informar esse argumento na chamada. Se <code class="docutils literal notranslate"><span class="pre">acao</span></code> for informado manualmente, o wrapper lança <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
-<p>O decorator não executa automaticamente a transição. A aplicação chama <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code> explicitamente dentro do método, no momento adequado às suas regras de negócio.</p>
+</section>
+<section id="metodo-assincrono-com-regra-de-negocio-sincrona">
+<h3>Método assíncrono com regra de negócio síncrona<a class="headerlink" href="#metodo-assincrono-com-regra-de-negocio-sincrona" title="Link para este cabeçalho"></a></h3>
+<p>Um método <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> também pode chamar uma função síncrona. Nesse caso, a regra de negócio é chamada normalmente, sem <code class="docutils literal notranslate"><span class="pre">await</span></code>, mas a chamada ao método decorado precisa ser aguardada:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
+    <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">resultado_workflow</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">solicitacao_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">executar_regra_negocio</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">resultado_workflow</span>
+
+
+<span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
+<span class="n">resultado</span> <span class="o">=</span> <span class="k">await</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+    <span class="n">solicitacao_id</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="metodo-assincrono-com-regra-de-negocio-assincrona">
+<h3>Método assíncrono com regra de negócio assíncrona<a class="headerlink" href="#metodo-assincrono-com-regra-de-negocio-assincrona" title="Link para este cabeçalho"></a></h3>
+<p>Quando a própria regra de negócio é assíncrona, utilize <code class="docutils literal notranslate"><span class="pre">await</span></code> para aguardá-la. A chamada ao método decorado também deve ser aguardada:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">sme_workflow_sdk.integracao</span><span class="w"> </span><span class="kn">import</span> <span class="n">workflow</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SolicitacaoService</span><span class="p">:</span>
+    <span class="nd">@workflow</span><span class="p">(</span><span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span> <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">aprovar</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">resultado_workflow</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">solicitacao_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="k">await</span> <span class="n">executar_regra_negocio</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">resultado_workflow</span>
+
+
+<span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
+<span class="n">resultado</span> <span class="o">=</span> <span class="k">await</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
+    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+    <span class="n">autor</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+    <span class="n">solicitacao_id</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><strong>Importante:</strong> a forma de execução do método decorado depende de sua declaração (<code class="docutils literal notranslate"><span class="pre">def</span></code> ou <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>), não de a regra de negócio chamada dentro dele ser síncrona ou assíncrona. Um método <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> sempre é chamado com <code class="docutils literal notranslate"><span class="pre">await</span></code>, mesmo quando chama uma regra de negócio síncrona. Nesse caso, a função síncrona é executada diretamente e pode bloquear o event loop se realizar uma operação demorada ou bloqueante.</p>
+</div></blockquote>
+<p>O decorator processa a transição antes de executar o método original. O resultado do motor é injetado pelo argumento <code class="docutils literal notranslate"><span class="pre">resultado_workflow</span></code>, que não deve ser informado na chamada. Os argumentos <code class="docutils literal notranslate"><span class="pre">estado</span></code> e <code class="docutils literal notranslate"><span class="pre">autor</span></code> são consumidos pelo decorator; a ação é obtida da declaração <code class="docutils literal notranslate"><span class="pre">&#64;workflow</span></code>. Se ocorrer uma falha na validação ou no processamento da transição, a exceção é propagada e o método original não é executado.</p>
+</section>
 </section>
 <section id="inicializar-o-sdk">
 <h2>Inicializar o SDK<a class="headerlink" href="#inicializar-o-sdk" title="Link para este cabeçalho"></a></h2>
@@ -276,26 +352,8 @@
 </section>
 <section id="executar-uma-acao">
 <h2>Executar uma ação<a class="headerlink" href="#executar-uma-acao" title="Link para este cabeçalho"></a></h2>
-<p>Após inicializar o SDK, utilize o serviço da aplicação:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">servico</span> <span class="o">=</span> <span class="n">SolicitacaoService</span><span class="p">()</span>
-
-<span class="n">resultado</span> <span class="o">=</span> <span class="n">servico</span><span class="o">.</span><span class="n">aprovar</span><span class="p">(</span>
-    <span class="n">estado</span><span class="o">=</span><span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-    <span class="n">solicitacao</span><span class="o">=</span><span class="n">solicitacao</span><span class="p">,</span>
-    <span class="n">usuario</span><span class="o">=</span><span class="n">usuario</span><span class="p">,</span>
-<span class="p">)</span>
-</pre></div>
-</div>
-<p>O método executa as regras de negócio da aplicação e chama <code class="docutils literal notranslate"><span class="pre">processar_transicao()</span></code>, que valida a ação e retorna o resultado.</p>
-<p>A função recebe o estado atual, a ação e o autor:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">resultado</span> <span class="o">=</span> <span class="n">processar_transicao</span><span class="p">(</span>
-    <span class="n">estado</span><span class="o">=</span><span class="s2">"aguardando_analise"</span><span class="p">,</span>
-    <span class="n">acao</span><span class="o">=</span><span class="s2">"aprovar"</span><span class="p">,</span>
-    <span class="n">autor</span><span class="o">=</span><span class="s2">"usuario_sistema"</span><span class="p">,</span>
-<span class="p">)</span>
-</pre></div>
-</div>
-<p>O retorno é um dicionário. A aplicação pode utilizar <code class="docutils literal notranslate"><span class="pre">proximo_estado</span></code> para atualizar sua entidade:</p>
+<p>Após inicializar o SDK e importar o módulo que contém o serviço, chame o método conforme sua declaração: métodos <code class="docutils literal notranslate"><span class="pre">def</span></code> são chamados normalmente; métodos <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> devem ser aguardados com <code class="docutils literal notranslate"><span class="pre">await</span></code>.</p>
+<p>O decorator solicita o processamento ao motor e disponibiliza o resultado ao método original. A aplicação pode utilizar <code class="docutils literal notranslate"><span class="pre">proximo_estado</span></code> para atualizar sua entidade:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"sucesso"</span><span class="p">]:</span>
     <span class="n">solicitacao</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"proximo_estado"</span><span class="p">]</span>
     <span class="n">solicitacao</span><span class="o">.</span><span class="n">save</span><span class="p">()</span>

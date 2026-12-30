@@ -118,7 +118,6 @@ As principais funções disponibilizadas são:
 |---|---|
 | `configure()` | Carregar e validar a configuração YAML e inicializar o motor. |
 | `get_workflow()` | Recuperar a instância configurada do motor. |
-| `processar_transicao()` | Encaminhar ao motor a solicitação de transição e retornar o resultado em formato de dicionário. |
 | `shutdown()` | Encerrar o runtime e liberar a instância compartilhada. |
 
 A inicialização é realizada informando o caminho do arquivo YAML:
@@ -206,48 +205,50 @@ O pacote `integracao` disponibiliza o decorator `@workflow` e o registro central
 O decorator é declarado com os parâmetros `estado` e `acao`:
 
 ```python
-from sme_workflow_sdk import processar_transicao
+from typing import Any
+
 from sme_workflow_sdk.integracao import workflow
 
 
 class SolicitacaoService:
-    @workflow(estado="pendente", acao="aprovar")
-    def aprovar(self, *, acao: str, solicitacao, usuario):
-        # Regras de negócio da aplicação.
-        resultado = processar_transicao(
-            estado=solicitacao.status,
-            acao=acao,
-            autor=str(usuario.id),
-        )
-
-        if resultado["sucesso"]:
-            solicitacao.status = resultado["proximo_estado"]
-            solicitacao.save()
-
-        return resultado
+    @workflow(estado="aguardando_analise", acao="aprovar")
+    async def aprovar(
+        self,
+        *,
+        resultado_workflow: dict[str, Any],
+        solicitacao_id: int,
+    ) -> dict[str, Any]:
+        await executar_regra_negocio()
+        return resultado_workflow
 ```
+
+Como `aprovar` foi declarado com `async def`, a aplicação deve aguardar a chamada. Se `executar_regra_negocio()` for síncrona, ela é chamada sem `await`; se for assíncrona, como no exemplo, é aguardada com `await`.
+
+```python
+resultado = await servico.aprovar(
+    estado=solicitacao.status,
+    autor=str(usuario.id),
+    solicitacao_id=solicitacao.id,
+)
+```
+
+Para um método declarado com `def`, a chamada é síncrona e não utiliza `await`.
+
+O decorator aceita métodos síncronos (`def`) e assíncronos (`async def`). A escolha do wrapper depende da declaração do método decorado, não da natureza das funções de negócio chamadas por ele. O processamento da transição permanece síncrono nos dois casos; depois do sucesso, o wrapper síncrono chama o método original normalmente e o wrapper assíncrono aguarda o método original com `await`.
+
+O SDK não cria nem gerencia event loops e não possui integração específica com Celery. A aplicação consumidora é responsável por chamar métodos assíncronos em um contexto que aguarde coroutines e por integrar esses métodos a filas ou executores externos, quando necessário.
 
 O decorator possui as seguintes responsabilidades:
 
 - Validar se `estado` e `acao` foram declarados como strings não vazias.
 - Registrar a associação entre estado, ação e método no registro centralizado do SDK.
-- Receber o argumento nomeado `estado` na chamada e verificar se corresponde ao estado declarado.
-- Injetar no método original a ação declarada, por meio do argumento nomeado `acao`.
-- Encaminhar a chamada ao método original quando a verificação do estado for satisfeita.
+- Receber o estado e o autor na chamada do método.
+- Verificar se o estado recebido corresponde ao estado declarado.
+- Acionar automaticamente o processamento da transição pelo runtime.
+- Disponibilizar o resultado ao método original por meio de `resultado_workflow`.
+- Não executar o método original quando ocorrer uma exceção no processamento ou quando receber defensivamente um resultado com `sucesso=False`.
 
-O argumento `estado` é consumido pelo wrapper e não é repassado ao método original. Por isso, o método decorado não deve declarar `estado` em sua assinatura. Em contrapartida, deve declarar o parâmetro nomeado `acao`, pois o decorator injeta esse valor. A aplicação não deve informar `acao` na chamada do método decorado; se informar, o wrapper lança `TypeError`.
-
-A chamada do método deve informar o estado por argumento nomeado:
-
-```python
-servico.aprovar(
-    estado=solicitacao.status,
-    solicitacao=solicitacao,
-    usuario=usuario,
-)
-```
-
-O decorator não executa as regras de negócio do método nem solicita automaticamente a transição ao motor. O método original executa as regras da aplicação e chama `processar_transicao()` quando apropriado. O motor é responsável por validar a ação conforme o YAML e resolver a transição.
+Os argumentos `estado` e `autor` são consumidos pelo decorator. A aplicação não deve informar `acao` nem `resultado_workflow` na chamada do método, pois esses valores são definidos pelo decorator e pelo resultado do motor, respectivamente.
 
 #### Registro das ações
 
@@ -257,7 +258,7 @@ A mesma ação pode ser registrada para estados diferentes. Entretanto, uma asso
 
 O registro ocorre durante a importação do módulo que contém a declaração do decorator. Isso significa que o Python precisa importar o módulo para executar o decorator e efetuar o registro. O SDK não realiza descoberta ou importação automática dos módulos da aplicação; essa importação ocorre pelo fluxo normal da própria aplicação.
 
-O registro não é utilizado para validar declarações durante a inicialização do runtime. Assim, a ausência de uma declaração no YAML não impede, por si só, que `configure()` inicialize o motor. A validade da transição solicitada será verificada pelo motor quando `processar_transicao()` for executado.
+O registro não é utilizado para validar declarações durante a inicialização do runtime. Assim, a ausência de uma declaração no YAML não impede, por si só, que `configure()` inicialize o motor. A validade da transição será verificada pelo motor quando o método decorado for chamado.
 
 ### 4.6 Exceções
 
@@ -353,21 +354,24 @@ Verificação do estado informado
 Estado compatível           Estado incompatível
         |                          |
         v                          v
-Injeção da ação             Exceção de integração
+Decorator solicita          Exceção de integração
+processar_transicao()
         |
         v
-Método original da aplicação
+   MotorWorkflow
         |
         v
-Regras de negócio da aplicação
-        |
-        v
-Chamada explícita a processar_transicao()
+   Transição válida?
+      /       \
+    Sim       Não
+     |         |
+     v         v
+Disponibiliza Resultado da falha
+resultado ao   à aplicação
+método original
 ```
 
-Na chamada do método, o decorator compara o estado informado com o estado declarado. Se forem compatíveis, injeta a ação declarada no argumento nomeado `acao` e encaminha a execução ao método original. Caso contrário, lança a exceção correspondente. A aplicação não deve fornecer `acao` manualmente na chamada.
-
-O método original continua responsável por executar as regras de negócio e solicitar explicitamente a transição ao SDK. Essa verificação do decorator não substitui a validação da transição pelo motor.
+Na chamada do método, o decorator compara o estado informado com o estado declarado e solicita a transição ao motor utilizando a ação configurada e o autor recebido. Quando o processamento é bem-sucedido, o motor retorna um dicionário com `sucesso=True`, que é repassado ao método original por meio de `resultado_workflow`. A chamada do método decorado retorna o valor produzido pela implementação original. Se a validação ou o processamento falhar, o motor propaga uma exceção; o método original não é executado.
 
 ### 5.4 Validação e resolução da transição
 

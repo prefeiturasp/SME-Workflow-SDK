@@ -109,32 +109,101 @@ Um estado terminal deve possuir `acoes: null`, indicando que não existem novas 
 
 ## Declarar uma ação com decorator
 
-O decorator `@workflow` associa um método da aplicação consumidora a um estado e uma ação definidos no YAML.
+O decorator `@workflow` associa um método da aplicação consumidora a um estado e a uma ação definidos no YAML. O SDK identifica automaticamente se o método decorado foi declarado com `def` ou `async def` e utiliza o wrapper correspondente.
+
+### Método síncrono
+
+Quando o método decorado e a regra de negócio são síncronos, utilize `def` e faça a chamada normalmente, sem `await`:
 
 ```python
-from sme_workflow_sdk import processar_transicao
+from typing import Any
+
 from sme_workflow_sdk.integracao import workflow
 
 
 class SolicitacaoService:
     @workflow(estado="aguardando_analise", acao="aprovar")
-    def aprovar(self, *, acao: str, solicitacao, usuario):
-        # Executar as regras de negócio da aplicação.
-        # ...
+    def aprovar(
+        self,
+        *,
+        resultado_workflow: dict[str, Any],
+        solicitacao_id: int,
+    ) -> dict[str, Any]:
+        executar_regra_negocio()
+        return resultado_workflow
 
-        return processar_transicao(
-            estado=solicitacao.status,
-            acao=acao,
-            autor=str(usuario.id),
-        )
+
+servico = SolicitacaoService()
+resultado = servico.aprovar(
+    estado=solicitacao.status,
+    autor=str(usuario.id),
+    solicitacao_id=solicitacao.id,
+)
 ```
 
-O decorator registra a associação quando o módulo é importado. Na chamada do método, o argumento nomeado `estado` é obrigatório e deve corresponder ao estado declarado. Esse argumento é consumido pelo decorator e não é repassado ao método original.
+### Método assíncrono com regra de negócio síncrona
 
-A ação declarada em `@workflow` é injetada automaticamente no método original pelo argumento nomeado `acao`. Por isso, o método deve declarar `acao` em sua assinatura, mas a aplicação não deve informar esse argumento na chamada. Se `acao` for informado manualmente, o wrapper lança `TypeError`.
+Um método `async def` também pode chamar uma função síncrona. Nesse caso, a regra de negócio é chamada normalmente, sem `await`, mas a chamada ao método decorado precisa ser aguardada:
 
-O decorator não executa automaticamente a transição. A aplicação chama `processar_transicao()` explicitamente dentro do método, no momento adequado às suas regras de negócio.
+```python
+from typing import Any
 
+from sme_workflow_sdk.integracao import workflow
+
+
+class SolicitacaoService:
+    @workflow(estado="aguardando_analise", acao="aprovar")
+    async def aprovar(
+        self,
+        *,
+        resultado_workflow: dict[str, Any],
+        solicitacao_id: int,
+    ) -> dict[str, Any]:
+        executar_regra_negocio()
+        return resultado_workflow
+
+
+servico = SolicitacaoService()
+resultado = await servico.aprovar(
+    estado=solicitacao.status,
+    autor=str(usuario.id),
+    solicitacao_id=solicitacao.id,
+)
+```
+
+### Método assíncrono com regra de negócio assíncrona
+
+Quando a própria regra de negócio é assíncrona, utilize `await` para aguardá-la. A chamada ao método decorado também deve ser aguardada:
+
+```python
+from typing import Any
+
+from sme_workflow_sdk.integracao import workflow
+
+
+class SolicitacaoService:
+    @workflow(estado="aguardando_analise", acao="aprovar")
+    async def aprovar(
+        self,
+        *,
+        resultado_workflow: dict[str, Any],
+        solicitacao_id: int,
+    ) -> dict[str, Any]:
+        await executar_regra_negocio()
+        return resultado_workflow
+
+
+servico = SolicitacaoService()
+resultado = await servico.aprovar(
+    estado=solicitacao.status,
+    autor=str(usuario.id),
+    solicitacao_id=solicitacao.id,
+)
+```
+
+> **Importante:** a forma de execução do método decorado depende de sua declaração (`def` ou `async def`), não de a regra de negócio chamada dentro dele ser síncrona ou assíncrona. Um método `async def` sempre é chamado com `await`, mesmo quando chama uma regra de negócio síncrona. Nesse caso, a função síncrona é executada diretamente e pode bloquear o event loop se realizar uma operação demorada ou bloqueante.
+
+O decorator processa a transição antes de executar o método original. O resultado do motor é injetado pelo argumento `resultado_workflow`, que não deve ser informado na chamada. Os argumentos `estado` e `autor` são consumidos pelo decorator; a ação é obtida da declaração `@workflow`. Se ocorrer uma falha na validação ou no processamento da transição, a exceção é propagada e o método original não é executado.
 
 ## Inicializar o SDK
 
@@ -150,40 +219,20 @@ Durante a inicialização, o SDK carrega e valida a configuração YAML e dispon
 
 ## Executar uma ação
 
-Após inicializar o SDK, utilize o serviço da aplicação:
+Após inicializar o SDK e importar o módulo que contém o serviço, chame o método conforme sua declaração: métodos `def` são chamados normalmente; métodos `async def` devem ser aguardados com `await`.
 
-```python
-servico = SolicitacaoService()
-
-resultado = servico.aprovar(
-    estado=solicitacao.status,
-    solicitacao=solicitacao,
-    usuario=usuario,
-)
-```
-
-O método executa as regras de negócio da aplicação e chama `processar_transicao()`, que valida a ação e retorna o resultado.
-
-A função recebe o estado atual, a ação e o autor:
-
-```python
-resultado = processar_transicao(
-    estado="aguardando_analise",
-    acao="aprovar",
-    autor="usuario_sistema",
-)
-```
-
-O retorno é um dicionário. A aplicação pode utilizar `proximo_estado` para atualizar sua entidade:
+O decorator solicita o processamento ao motor e disponibiliza o resultado ao método original. A aplicação pode utilizar `proximo_estado` para atualizar sua entidade:
 
 ```python
 if resultado["sucesso"]:
     solicitacao.status = resultado["proximo_estado"]
     solicitacao.save()
 ```
+
 ```{important}
 A persistência e o histórico permanecem sob responsabilidade da aplicação consumidora.
 ```
+
 ## Encerrar o runtime
 
 Quando necessário:
