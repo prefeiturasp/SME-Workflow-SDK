@@ -37,6 +37,87 @@ ou processamento, o motor propaga a exceção e o método original não é
 executado. O comportamento atual de ``MotorWorkflow.processar_transicao()``
 é retornar somente resultados bem-sucedidos ou propagar uma exceção.
 
+O decorator aceita métodos síncronos e assíncronos. A natureza do wrapper é
+determinada pela declaração do método decorado: ``def`` utiliza um wrapper
+síncrono, enquanto ``async def`` utiliza um wrapper assíncrono que aguarda o
+método original com ``await``. O processamento da transição realizado pelo
+SDK permanece síncrono nos dois casos.
+
+Exemplo de método síncrono com regra de negócio síncrona:
+
+.. code-block:: python
+
+   from typing import Any
+   from sme_workflow_sdk.integracao import workflow
+
+   class SolicitacaoService:
+       @workflow(estado="aguardando_analise", acao="aprovar")
+       def aprovar(
+           self,
+           *,
+           resultado_workflow: dict[str, Any],
+           solicitacao_id: int,
+       ) -> dict[str, Any]:
+           executar_regra_negocio()
+           return resultado_workflow
+
+   servico = SolicitacaoService()
+   resultado = servico.aprovar(
+       estado=solicitacao.status,
+       autor=str(usuario.id),
+       solicitacao_id=solicitacao.id,
+   )
+
+Exemplo de método assíncrono que chama uma regra de negócio síncrona:
+
+.. code-block:: python
+
+   class SolicitacaoService:
+       @workflow(estado="aguardando_analise", acao="aprovar")
+       async def aprovar(
+           self,
+           *,
+           resultado_workflow: dict[str, Any],
+           solicitacao_id: int,
+       ) -> dict[str, Any]:
+           executar_regra_negocio()
+           return resultado_workflow
+
+   servico = SolicitacaoService()
+   resultado = await servico.aprovar(
+       estado=solicitacao.status,
+       autor=str(usuario.id),
+       solicitacao_id=solicitacao.id,
+   )
+
+Exemplo de método assíncrono que chama uma regra de negócio assíncrona:
+
+.. code-block:: python
+
+   class SolicitacaoService:
+       @workflow(estado="aguardando_analise", acao="aprovar")
+       async def aprovar(
+           self,
+           *,
+           resultado_workflow: dict[str, Any],
+           solicitacao_id: int,
+       ) -> dict[str, Any]:
+           await executar_regra_negocio()
+           return resultado_workflow
+
+   servico = SolicitacaoService()
+   resultado = await servico.aprovar(
+       estado=solicitacao.status,
+       autor=str(usuario.id),
+       solicitacao_id=solicitacao.id,
+   )
+
+Um método declarado com ``async def`` sempre deve ser aguardado, mesmo quando
+chama uma função de negócio síncrona. O SDK não cria nem gerencia o event loop
+e não integra automaticamente o decorator a Celery ou a outro executor de
+tarefas. Cabe à aplicação consumidora fornecer o mecanismo que execute e
+aguarde a coroutine quando o ambiente de execução não oferecer esse suporte.
+
 Se o estado recebido for diferente do estado declarado, o decorator lança
 ``EstadoWorkflowIncompativelError``. Se ``acao`` ou
 ``resultado_workflow`` forem informados manualmente na chamada, lança
@@ -48,6 +129,7 @@ ou importação automática desses módulos.
    :members:
    :undoc-members:
    :show-inheritance:
+   :private-members:
 
 Registro de ações
 -----------------
